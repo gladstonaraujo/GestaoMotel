@@ -109,6 +109,12 @@ neste computador** marcado, o painel baixa esse arquivo no fim da publicação p
 escolhida (padrão: `Documentos\GestaoMotel-backups`). Se a atualização falhar depois do
 backup, a cópia é baixada mesmo assim.
 
+Com **Registrar a publicação no CHANGELOG** marcado, no fim de uma publicação bem-sucedida a
+seção `## [Não publicado]` do `CHANGELOG.md` vira `## AAAA-MM-DD` (com `(2)`, `(3)`… se já houver
+outra no mesmo dia), uma seção nova vazia é aberta e a mudança vira um commit. Com **Enviar esse
+commit para o GitHub**, o painel também faz o `git push`; se o push falhar, a publicação continua
+valendo e basta rodar `git push` depois.
+
 Na primeira conexão o painel guarda a impressão digital do servidor em
 `deploy/painel/.hosts-conhecidos.json`; se ela mudar, ele se recusa a conectar.
 
