@@ -99,6 +99,7 @@ details.extra .campo{margin:10px 0 0}
 .check strong{display:block;font-weight:600;font-size:13.5px}
 .check span{display:block;color:var(--slate);font-size:12.5px}
 .check.alerta strong{color:var(--dia)}
+.check.sub-check{margin-left:26px;border-top:0;padding-top:0}
 .bloco-dist{margin:0 0 6px 26px;padding:14px;border-radius:var(--raio-sm);background:var(--paper)}
 .bloco-dist .campo{margin-bottom:12px}
 .rotulo-dica{font-weight:400;color:var(--slate)}
@@ -240,6 +241,8 @@ dialog .acoes .btn.primario{width:auto;height:38px;font-size:14px}
           <button type="button" class="btn pequeno" id="btnDistPadrao">Usar as pastas padrão do projeto</button>
         </div>
         <label class="check"><input type="checkbox" id="rodarTestes" checked><div><strong>Rodar os testes antes</strong><span>Se algum falhar, nada é enviado.</span></div></label>
+        <label class="check"><input type="checkbox" id="registrarChangelog" checked><div><strong>Registrar a publicação no CHANGELOG</strong><span>No fim, a seção [Não publicado] ganha a data de hoje e vira um commit.</span></div></label>
+        <label class="check sub-check" id="linhaPush"><input type="checkbox" id="pushChangelog" checked><div><strong>Enviar esse commit para o GitHub</strong><span>Faz o git push da branch atual. Se falhar, a publicação continua valendo.</span></div></label>
         <label class="check alerta" id="linhaAlteracoes" hidden><input type="checkbox" id="permitirAlteracoes"><div><strong>Publicar mesmo com alterações sem commit</strong><span id="txtAlteracoes"></span></div></label>
       </div>
     </section>
@@ -313,6 +316,7 @@ const ETAPAS = [
   ['arquivos', 'Trocar os arquivos'],
   ['reinicio', 'Reiniciar e verificar'],
   ['copia', 'Copiar o backup para este computador'],
+  ['changelog', 'Registrar no CHANGELOG'],
 ];
 
 let projeto = null;
@@ -344,7 +348,7 @@ function ocupado(botao, sim, texto) {
 
 // ------------------------------------------------------------ preferências (sem senhas)
 const CAMPOS = ['host', 'porta', 'usuario', 'pastaRemota', 'pasta', 'distBackend', 'distFrontend', 'pastaBackup'];
-const CHECKS = ['gerarBuild', 'rodarTestes', 'baixarBackup'];
+const CHECKS = ['gerarBuild', 'rodarTestes', 'baixarBackup', 'registrarChangelog', 'pushChangelog'];
 function carregarPreferencias(pastaPadrao, pastaBackupPadrao) {
   let salvo = {};
   try { salvo = JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch {}
@@ -523,6 +527,9 @@ function abrirConfirmacao() {
   itens.push(['Backup', $('baixarBackup').checked
     ? `no servidor e uma cópia em<br><code>${esc($('pastaBackup').value)}</code>`
     : 'só no servidor']);
+  itens.push(['CHANGELOG', $('registrarChangelog').checked
+    ? 'fechar [Não publicado] com a data de hoje' + ($('pushChangelog').checked ? ' e enviar ao GitHub' : ' (commit sem push)')
+    : 'não mexer']);
   itens.push(['Segurança', 'volta a versão anterior se o sistema não subir']);
   $('resumo').innerHTML = itens.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   $('confirmar').showModal();
@@ -541,6 +548,8 @@ async function publicar() {
       distBackend: $('gerarBuild').checked ? null : $('distBackend').value.trim(),
       distFrontend: $('gerarBuild').checked ? null : $('distFrontend').value.trim(),
       baixarBackup: $('baixarBackup').checked,
+      registrarChangelog: $('registrarChangelog').checked,
+      pushChangelog: $('pushChangelog').checked,
       pastaBackup: $('pastaBackup').value.trim(),
     });
     salvarPreferencias();
@@ -664,6 +673,7 @@ $('btnDistPadrao').addEventListener('click', distPadrao);
 $('pasta').addEventListener('change', carregarProjeto);
 CHECKS.forEach((c) => $(c).addEventListener('change', salvarPreferencias));
 $('gerarBuild').addEventListener('change', atualizarBlocoDist);
+$('registrarChangelog').addEventListener('change', () => { $('linhaPush').hidden = !$('registrarChangelog').checked; });
 $('baixarBackup').addEventListener('change', () => { $('campoPastaBackup').hidden = !$('baixarBackup').checked; });
 $('pastaBackup').addEventListener('change', salvarPreferencias);
 $('btnEscolherBackup').addEventListener('click', async () => {
@@ -715,6 +725,7 @@ $('btnCopiar').addEventListener('click', async () => {
   const padrao = await api('/api/padrao');
   carregarPreferencias(padrao.pasta, padrao.pastaBackup);
   $('campoPastaBackup').hidden = !$('baixarBackup').checked;
+  $('linhaPush').hidden = !$('registrarChangelog').checked;
   conectarEventos();
   await carregarProjeto();
   atualizarBlocoDist();

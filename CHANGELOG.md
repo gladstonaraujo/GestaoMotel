@@ -4,10 +4,21 @@ Mudanças significativas do sistema de gestão financeira da rede A2.
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), agrupado por data de publicação.
 
 Seções usadas: **Adicionado**, **Alterado**, **Corrigido**, **Segurança**, **Removido**.
-Quando houver migração de banco, ela aparece em **Banco de dados**. O `deploy/atualizar-servidor.ps1`
-aplica sozinho as que faltam; o comando `psql` de cada uma fica para aplicar à mão, se precisar.
+Quando houver migração de banco, ela aparece em **Banco de dados**. O painel de publicação
+(`deploy/painel/abrir-painel.cmd`) e o `deploy/atualizar-servidor.ps1` aplicam sozinhos as que faltam;
+o comando `psql` de cada uma fica para aplicar à mão, se precisar.
+
+Ao publicar, a seção **[Não publicado]** recebe a data da publicação (o painel faz isso sozinho
+quando a opção "Registrar a publicação no CHANGELOG" está marcada).
 
 ## [Não publicado]
+
+### Adicionado
+- Painel de publicação: opção **Registrar a publicação no CHANGELOG**. No fim de uma publicação
+  bem-sucedida, a seção [Não publicado] recebe a data do dia, vira um commit e, se marcado, vai
+  para o GitHub (push).
+
+## 2026-11-13
 
 ### Adicionado
 - Cadastro de boleto na tela **Lançar movimento** (Saída → "Boleto (cadastrar)"), com tipo
@@ -37,7 +48,6 @@ aplica sozinho as que faltam; o comando `psql` de cada uma fica para aplicar à 
   em que o plantão da noite começou).
 - A saída gerada ao pagar um boleto passa a registrar o tipo na descrição
   (ex.: "Dinheiro — Boleto Energia: conta de outubro").
-
 - Em desenvolvimento (`npm run dev` / `npm start`) o servidor entrega sempre o front-end do
   código-fonte; `frontend/dist` só é usado em produção (`dist/server.js` ou `NODE_ENV=production`).
   Antes, um `dist` antigo esquecido escondia as mudanças do front.
@@ -58,6 +68,8 @@ aplica sozinho as que faltam; o comando `psql` de cada uma fica para aplicar à 
 - `2026-11-13-produtos-categorias.sql` — cria `produtos_categorias` e já cadastra as categorias
   usadas pelos produtos existentes.
   `psql "<DATABASE_URL>" -f database/migracoes/2026-11-13-produtos-categorias.sql`
+- Tabela `migracoes_aplicadas` — controle das migrações já aplicadas. Criada sozinha pelo
+  `deploy/atualizar.sh` na primeira publicação (e pelo `schema.sql` em instalação nova).
 
 ## 2026-10-05
 

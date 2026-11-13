@@ -322,6 +322,65 @@ async function copiarBackup(conn, cfg, backupRemoto, opcoes) {
   }
 }
 
+// Fecha a seção "## [Não publicado]" do CHANGELOG com a data de hoje, abre uma nova
+// vazia e faz o commit (e o push, se pedido). Não derruba a publicação se falhar.
+function dataLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function fecharSecaoNaoPublicada(texto, data) {
+  const nl = texto.includes('\r\n') ? '\r\n' : '\n';
+  const cab = texto.match(/^## \[Não publicado\][ \t]*(?=\r?$)/m);
+  if (!cab) return { erro: 'não achei a seção "## [Não publicado]"' };
+  const inicio = cab.index + cab[0].length;
+  const depois = texto.slice(inicio);
+  const proxima = depois.search(/^## /m);
+  const corpo = proxima < 0 ? depois : depois.slice(0, proxima);
+  if (!/^\s*- /m.test(corpo)) return { vazio: true };
+  let titulo = `## ${data}`;
+  for (let n = 2; new RegExp(`^${titulo.replace(/[()]/g, '\\$&')}[ \\t]*\\r?$`, 'm').test(texto); n++) titulo = `## ${data} (${n})`;
+  const novo = texto.slice(0, cab.index) + `## [Não publicado]${nl}${nl}${titulo}` + texto.slice(inicio);
+  return { texto: novo, titulo: titulo.slice(3) };
+}
+async function registrarChangelog(pasta, g, opcoes) {
+  if (!opcoes.registrarChangelog) { etapa('changelog', 'pulada', 'não marcado'); return null; }
+  etapa('changelog', 'andamento');
+  const arquivo = path.join(pasta, 'CHANGELOG.md');
+  try {
+    if (!g) throw new Error('a pasta não é um repositório git');
+    if (!fs.existsSync(arquivo)) throw new Error('não existe CHANGELOG.md na pasta do projeto');
+    const original = fs.readFileSync(arquivo, 'utf8');
+    const r = fecharSecaoNaoPublicada(original, dataLocal());
+    if (r.erro) throw new Error(r.erro);
+    if (r.vazio) { etapa('changelog', 'pulada', 'nada novo em [Não publicado]'); return null; }
+    fs.writeFileSync(arquivo, r.texto, 'utf8');
+    try {
+      await git(pasta, ['commit', '-m', `docs(changelog): publicação de ${r.titulo} (commit ${g.commit})`, '--', 'CHANGELOG.md']);
+    } catch (e) {
+      fs.writeFileSync(arquivo, original, 'utf8');  // desfaz a edição se o commit falhar
+      throw e;
+    }
+    const commit = (await git(pasta, ['rev-parse', '--short', 'HEAD'])).trim();
+    log(`CHANGELOG: seção [Não publicado] virou "${r.titulo}" (commit ${commit}).\n`);
+    if (opcoes.pushChangelog) {
+      try {
+        await git(pasta, ['push']);
+        etapa('changelog', 'ok', `"${r.titulo}" · commit ${commit} enviado ao GitHub`);
+      } catch (e) {
+        log(`O push do CHANGELOG falhou: ${e.message}\nRode "git push" depois.\n`, 'aviso');
+        etapa('changelog', 'ok', `"${r.titulo}" · commit ${commit} (push falhou — rode git push)`);
+      }
+    } else {
+      etapa('changelog', 'ok', `"${r.titulo}" · commit ${commit} (sem push)`);
+    }
+    return { ok: true };
+  } catch (e) {
+    log(`Não foi possível atualizar o CHANGELOG: ${e.message}\n`, 'aviso');
+    etapa('changelog', 'erro', e.message);
+    return { ok: false, erro: e.message };
+  }
+}
+
 const aspas = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
 // situação do sistema no servidor (versão, serviço, migrações já aplicadas)
@@ -518,6 +577,10 @@ async function publicar(cfg, opcoes) {
     let mensagem = g ? `Versão ${g.commit} publicada.` : 'Versão publicada.';
     if (copia && copia.ok) mensagem += ` Backup copiado para ${copia.local}.`;
     if (copia && !copia.ok) mensagem += ` Atenção: o backup ficou só no servidor (${copia.erro}).`;
+
+    // 8. CHANGELOG
+    const registro = await registrarChangelog(pasta, g, opcoes);
+    if (registro && !registro.ok) mensagem += ` Atenção: o CHANGELOG não foi atualizado (${registro.erro}).`;
     emitir('fim', { ok: true, mensagem });
   } catch (e) {
     if (etapaAtual) etapa(etapaAtual, 'erro');
@@ -650,6 +713,8 @@ const servidor = http.createServer(async (req, res) => {
         distBackend: corpo.distBackend ? String(corpo.distBackend) : null,
         distFrontend: corpo.distFrontend ? String(corpo.distFrontend) : null,
         baixarBackup: corpo.baixarBackup !== false,
+        registrarChangelog: corpo.registrarChangelog !== false,
+        pushChangelog: corpo.pushChangelog === true,
         pastaBackup: null,
       };
       if (opcoes.baixarBackup) opcoes.pastaBackup = prepararPastaBackup(corpo.pastaBackup);
