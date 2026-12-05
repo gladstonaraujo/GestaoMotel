@@ -133,8 +133,9 @@
   </div>
 
   <div class="painel">
-    <div class="topo-painel-filtros">
+    <div class="topo-painel-filtros cabecalho-flex">
       <h3 id="titulo-impostos">Despesas</h3>
+      <button type="button" class="btn-cancelar oculto" id="btn-tipos-despesa" data-click="abrirDialogTiposDespesa()">Gerenciar tipos</button>
     </div>
     <div class="barra-unidade barra-filtro-modulo barra-filtros-impostos">
       <div class="filtro">
@@ -171,25 +172,6 @@
       </tr></thead>
       <tbody id="tab-impostos"></tbody>
     </table>
-  </div>
-
-  <div class="painel oculto" id="painel-tipos-despesa">
-    <h3>Tipos de despesa</h3>
-    <p class="secao-sub">Só o diretor gerencia. Um tipo desativado some do formulário de nova despesa, mas as despesas já lançadas continuam com ele. Só dá para excluir um tipo que nunca foi usado.</p>
-    <table class="dados">
-      <thead><tr><th>Tipo</th><th>Situação</th><th class="n">Ações</th></tr></thead>
-      <tbody id="tab-tipos-despesa"></tbody>
-    </table>
-    <div class="form-linha u-mt-16">
-      <div>
-        <label for="ftd-nome">Novo tipo</label>
-        <input id="ftd-nome" maxlength="60" placeholder="ex.: Contador">
-      </div>
-    </div>
-    <div class="acoes-form">
-      <button class="btn-salvar" data-click="salvarTipoDespesa()">Adicionar tipo</button>
-      <span id="msg-tipo-despesa" class="aviso-ok"></span>
-    </div>
   </div>
 </section>
 

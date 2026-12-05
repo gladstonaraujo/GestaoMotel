@@ -32,3 +32,64 @@
 .resumo-filtros-tabela{
   font-size:12.5px;color:var(--slate-2);margin-bottom:10px;padding:2px 2px;
 }
+
+/* ---------- Dialog: tipos de despesa ---------- */
+.dialogo-tipos{
+  max-width:440px;padding:22px 22px 18px;
+  animation:dialogo-tipos-entra .2s cubic-bezier(.23,1,.32,1) both;
+}
+.modal-overlay.saindo{animation:dialogo-tipos-fundo-sai .15s ease both}
+.modal-overlay.saindo .dialogo-tipos{animation:dialogo-tipos-sai .15s ease both}
+@keyframes dialogo-tipos-entra{from{opacity:0;transform:scale(.96) translateY(6px)}to{opacity:1;transform:none}}
+@keyframes dialogo-tipos-sai{to{opacity:0;transform:scale(.98)}}
+@keyframes dialogo-tipos-fundo-sai{to{opacity:0}}
+
+.dialogo-tipos-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.dialogo-tipos-topo h3{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
+.dialogo-tipos-topo p{margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--slate);white-space:normal}
+.dialogo-tipos-fechar{
+  flex:none;width:32px;height:32px;margin:-4px -6px 0 0;display:grid;place-items:center;
+  border:0;border-radius:var(--raio-sm);background:transparent;color:var(--slate);
+  transition:background-color .15s ease,color .15s ease,transform .16s cubic-bezier(.23,1,.32,1);
+}
+.dialogo-tipos-fechar svg,.tipo-acao svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dialogo-tipos-fechar svg{width:18px;height:18px}
+.dialogo-tipos-fechar:active,.tipo-acao:active{transform:scale(.94)}
+
+.dialogo-tipos-novo{display:flex;gap:8px;align-items:center}
+.dialogo-tipos-novo input{flex:1;min-width:0}
+.dialogo-tipos-novo .btn-salvar{flex:none;white-space:nowrap}
+.dialogo-tipos-msg{display:block;min-height:18px;margin:6px 2px 0;font-size:12.5px}
+
+.dialogo-tipos-lista{
+  list-style:none;margin:8px 0 0;padding:0;max-height:min(46dvh,340px);overflow-y:auto;
+  border:1px solid var(--line);border-radius:10px;
+}
+.tipo-linha{
+  display:flex;align-items:center;gap:10px;min-height:46px;padding:0 8px 0 14px;
+  border-bottom:1px solid var(--line);transition:background-color .15s ease;
+}
+.tipo-linha:last-child{border-bottom:0}
+.tipo-nome{flex:1;min-width:0;font-size:14px;font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tipo-linha.inativo .tipo-nome{color:var(--slate);font-weight:400}
+.tipo-etiqueta{
+  flex:none;padding:2px 8px;border-radius:999px;background:var(--bg-pill);color:var(--slate-2);
+  font-size:11.5px;font-weight:600;
+}
+.tipo-acoes{display:flex;gap:2px;flex:none}
+.tipo-acao{
+  width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--raio-sm);
+  background:transparent;color:var(--slate);
+  transition:background-color .15s ease,color .15s ease,transform .16s cubic-bezier(.23,1,.32,1);
+}
+.tipo-acao svg{width:17px;height:17px}
+.tipo-acao.perigo:hover{color:var(--saida)}
+@media (hover:hover) and (pointer:fine){
+  .tipo-linha:hover{background:var(--bg-tabela-hover)}
+  .tipo-acao:hover,.dialogo-tipos-fechar:hover{background:var(--bg-pill);color:var(--ink)}
+  .tipo-acao.perigo:hover{background:var(--saida-fraca);color:var(--saida)}
+}
+@media (pointer:coarse){.tipo-acao,.dialogo-tipos-fechar{width:40px;height:40px}}
+
+.dialogo-tipos-rodape{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.dialogo-tipos-rodape span{font-size:12.5px;color:var(--slate)}

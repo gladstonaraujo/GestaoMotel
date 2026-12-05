@@ -180,6 +180,34 @@
   </div>
 </div>
 
+<!-- Modal Gerenciador de Tipos de Despesa (só o diretor) -->
+<div id="modal-tipos-despesa" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-tipos-despesa">
+  <div class="modal-caixa dialogo-tipos">
+    <header class="dialogo-tipos-topo">
+      <div>
+        <h3 id="titulo-modal-tipos-despesa">Tipos de despesa</h3>
+        <p>Desativar tira o tipo do formulário, sem mexer nas despesas já lançadas.</p>
+      </div>
+      <button type="button" class="dialogo-tipos-fechar" data-click="fecharDialogTiposDespesa()" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <form class="dialogo-tipos-novo" data-submit="salvarTipoDespesa()">
+      <input type="text" id="ftd-nome" placeholder="Novo tipo, ex.: Contador" maxlength="60" autocomplete="off" aria-label="Nome do novo tipo">
+      <button type="button" class="btn-salvar" data-click="salvarTipoDespesa()">Adicionar</button>
+    </form>
+    <span id="msg-tipo-despesa" class="aviso-ok dialogo-tipos-msg" aria-live="polite"></span>
+
+    <ul class="dialogo-tipos-lista" id="tab-tipos-despesa"></ul>
+
+    <footer class="dialogo-tipos-rodape">
+      <span id="contagem-tipos-despesa"></span>
+      <button type="button" class="btn-cancelar" data-click="fecharDialogTiposDespesa()">Concluir</button>
+    </footer>
+  </div>
+</div>
+
 <!-- Modal Gerenciador de Categorias de Produtos -->
 <div id="modal-categorias-produtos" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-categorias">
   <div class="modal-caixa modal-edicao modal-categorias-dialog">
