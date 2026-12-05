@@ -13,6 +13,8 @@ quando a opção "Registrar a publicação no CHANGELOG" está marcada).
 
 ## [Não publicado]
 
+## 2026-12-05
+
 ### Alterado
 - A aba **Impostos e Energia** virou **Despesas**. Marcar uma despesa como paga agora só registra
   o pagamento: **não gera saída no caixa** nem entra no fechamento do plantão. (Antes, as contas
