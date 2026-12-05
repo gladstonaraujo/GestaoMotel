@@ -13,7 +13,26 @@ quando a opção "Registrar a publicação no CHANGELOG" está marcada).
 
 ## [Não publicado]
 
+### Alterado
+- A aba **Impostos e Energia** virou **Despesas**. Marcar uma despesa como paga agora só registra
+  o pagamento: **não gera saída no caixa** nem entra no fechamento do plantão. (Antes, as contas
+  dessa aba lançavam a saída no caixa do plantão em andamento.) As já pagas continuam como estavam.
+
+### Segurança
+- A aba **Unidades** some para o diretor e as rotas de criar/renomear/desativar unidade passam a
+  exigir o papel `superadmin` (ainda a ser criado). Por ora ninguém altera unidades pelo sistema.
+
+### Banco de dados
+- `database/migracoes/2026-12-05-despesas.sql` — libera os novos tipos de despesa.
+- `database/migracoes/2026-12-06-tipos-despesa.sql` — cria a tabela `tipos_despesa` (semeada com os 15
+  tipos atuais) e troca o `CHECK` de `contas_fixas.tipo` por chave estrangeira. Rode depois da de 12-05.
+
 ### Adicionado
+- O diretor gerencia os **tipos de despesa** na própria aba Despesas: adicionar, renomear, desativar
+  (some do formulário, mas as despesas antigas mantêm o tipo) e excluir (só se nunca foi usado).
+- Tipos de despesa: Sindicato, Folha de pagamento, Folha de vale, Web Flash, Control-In,
+  CSA Equatorial, Sistema de folha, FGTS, Boletos pagos e Pagamentos no Pix (além dos antigos:
+  imposto, energia, água, internet e outras).
 - Painel de publicação: opção **Registrar a publicação no CHANGELOG**. No fim de uma publicação
   bem-sucedida, a seção [Não publicado] recebe a data do dia, vira um commit e, se marcado, vai
   para o GitHub (push).

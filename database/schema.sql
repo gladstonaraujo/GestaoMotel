@@ -149,12 +149,20 @@ CREATE TABLE boletos (
 CREATE INDEX idx_boletos_unidade_status ON boletos(unidade_id, status);
 
 -- ============================================================
--- IMPOSTOS E CONTAS FIXAS (energia, água, internet...)
+-- DESPESAS (impostos, energia, folha, sindicato, FGTS...) — não entram no caixa do dia
 -- ============================================================
+CREATE TABLE tipos_despesa (
+  id         TEXT PRIMARY KEY,                    -- gerado do nome: 'folha_vale'
+  nome       TEXT NOT NULL,
+  ativo      BOOLEAN NOT NULL DEFAULT true,       -- desativado some do formulário, mas as despesas antigas mantêm o tipo
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX idx_tipos_despesa_nome ON tipos_despesa (lower(nome));
+
 CREATE TABLE contas_fixas (
   id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   unidade_id      TEXT NOT NULL REFERENCES unidades(id),
-  tipo            TEXT NOT NULL CHECK (tipo IN ('imposto','energia','agua','internet','outra')),
+  tipo            TEXT NOT NULL REFERENCES tipos_despesa(id),
   competencia     DATE,                     -- guardamos como dia 1 do mês de referência
   descricao       TEXT NOT NULL,
   valor           NUMERIC(12,2) NOT NULL CHECK (valor > 0),
@@ -163,7 +171,7 @@ CREATE TABLE contas_fixas (
   foto_url        TEXT,
   criado_por      UUID REFERENCES usuarios(id),
   data_pagamento  DATE,
-  lancamento_id   UUID REFERENCES lancamentos(id),
+  lancamento_id   UUID REFERENCES lancamentos(id),   -- só preenchido nas contas pagas antes de despesa deixar de afetar o caixa
   criado_em       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -271,6 +279,13 @@ CREATE TABLE alertas (
 -- ============================================================
 -- DADOS INICIAIS (seed) — as 6 unidades e as categorias fixas
 -- ============================================================
+INSERT INTO tipos_despesa (id, nome) VALUES
+  ('sindicato','Sindicato'), ('folha_pagamento','Folha de pagamento'), ('folha_vale','Folha de vale'),
+  ('web_flash','Web Flash'), ('control_in','Control-In'), ('csa_equatorial','CSA Equatorial'),
+  ('sistema_folha','Sistema de folha'), ('fgts','FGTS'), ('boleto_pago','Boletos pagos'),
+  ('pix','Pagamentos no Pix'), ('imposto','Imposto'), ('energia','Energia elétrica'),
+  ('agua','Água'), ('internet','Internet / sistema'), ('outra','Outras despesas');
+
 INSERT INTO unidades (id, nome) VALUES
   ('beirol1','Beirol 1'), ('beirol2','Beirol 2'), ('jardim','Jardim'),
   ('pacoval','Pacoval'), ('nova','Nova Esperança'), ('santana','Santana');

@@ -22,7 +22,7 @@
     'boletos-admin': { nome: 'Boletos administrativo', desenhar: ['desenharBoletosAdmin'], somenteAdmin: true },
     'notas-fiscais': { nome: 'Notas fiscais', desenhar: ['desenharNotasFiscais'], somenteAdmin: true },
     fechamento: { nome: 'Fechamento', desenhar: ['desenharFechamento'] },
-    impostos: { nome: 'Impostos e energia', desenhar: ['desenharImpostos'] },
+    impostos: { nome: 'Despesas', desenhar: ['desenharImpostos'] },
     funcionarios: { nome: 'Funcionários', desenhar: ['desenharFuncionarios', 'desenharTrocas'] },
     vencidos: { nome: 'Produtos vencidos', desenhar: ['desenharProdutosVencidos'] },
     produtos: { nome: 'Cadastro de produtos', desenhar: ['desenharProdutosCatalogo'] },

@@ -501,7 +501,7 @@ async function apagarFotoComprovante(origem, indice){
   const origens={lancamentos:AppEstado.dados.lancamentos, boletos:AppEstado.dados.boletos, 'boletos-admin':AppEstado.dados.boletosAdmin, impostos:AppEstado.dados.contasFixas};
   const arr=origens[origem];
   if(arr && arr[indice]){
-    const nomesOrigem={lancamentos:'Lançamento', boletos:'Boletos e Pix', 'boletos-admin':'Boletos Administrativo', impostos:'Impostos e Energia'};
+    const nomesOrigem={lancamentos:'Lançamento', boletos:'Boletos e Pix', 'boletos-admin':'Boletos Administrativo', impostos:'Despesas'};
     if(origem==='lancamentos'){
       try{
         await api('/lancamentos/'+arr[indice].id+'/foto', { method:'DELETE' });
@@ -620,7 +620,7 @@ function desenharComprovantes(){
   if(temSetor('lancamentos')) opcoesFiltro.push({ id: 'lancamentos', nome: 'Caixa / Lançamentos', contagem: itensPorSetor.lancamentos.length });
   if(temSetor('boletos')) opcoesFiltro.push({ id: 'boletos', nome: 'Boletos e Pix', contagem: itensPorSetor.boletos.length });
   if(temSetor('boletos-admin')) opcoesFiltro.push({ id: 'boletos-admin', nome: 'Boletos Administrativo', contagem: itensPorSetor['boletos-admin'].length });
-  if(temSetor('impostos')) opcoesFiltro.push({ id: 'impostos', nome: 'Impostos e Energia', contagem: itensPorSetor.impostos.length });
+  if(temSetor('impostos')) opcoesFiltro.push({ id: 'impostos', nome: 'Despesas', contagem: itensPorSetor.impostos.length });
 
   // Se o filtro atual não for válido para as permissões atuais, volta para 'todos'
   if(!opcoesFiltro.some(o=>o.id===filtroComprovanteAtual)) filtroComprovanteAtual='todos';
