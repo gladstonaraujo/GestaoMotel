@@ -128,7 +128,8 @@ function atualizarCabecalho(){
   // gestão de usuários: sempre exclusiva do administrador geral, não é configurável por aba
   document.getElementById('aba-usuarios').classList.toggle('oculto', usuario.papel!=='admin');
   document.getElementById('aba-historico-exclusoes').classList.toggle('oculto', usuario.papel!=='admin');
-  document.getElementById('aba-unidades').classList.toggle('oculto', usuario.papel!=='admin');
+  // gestão de unidades: só o superadmin (papel a ser criado); o diretor não vê a aba
+  document.getElementById('aba-unidades').classList.toggle('oculto', usuario.papel!=='superadmin');
   atualizarGruposDoMenu();
 
   // data: só gerente e diretor podem escolher outra data; funcionário e inspetor ficam presos ao
@@ -251,7 +252,8 @@ function atualizarGruposDoMenu(){
 
 function podeAbrirTela(tela){
   if(!usuario || !AppModulos.telas[tela]) return false;
-  if(tela==='usuarios' || tela==='unidades' || tela==='historico-exclusoes') return usuario.papel==='admin';
+  if(tela==='unidades') return usuario.papel==='superadmin';
+  if(tela==='usuarios' || tela==='historico-exclusoes') return usuario.papel==='admin';
   if(tela==='rede' && unidadesDoUsuario().length<2) return false;
   return abasDoUsuario(usuario).includes(tela);
 }

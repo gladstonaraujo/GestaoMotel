@@ -24,7 +24,9 @@ router.get('/', async (req, res) => {
   res.json(rows);
 });
 
-router.post('/', exigirPapel('admin'), async (req, res) => {
+// Criar, renomear e ativar/desativar unidades é só do superadmin (papel ainda a ser criado):
+// por enquanto ninguém passa daqui, nem o diretor.
+router.post('/', exigirPapel('superadmin'), async (req, res) => {
   const nome = (req.body.nome || '').trim();
   if (!nome || !texto(nome, 60)) return res.status(400).json({ erro: 'Informe o nome da unidade (até 60 caracteres).' });
   const base = gerarId(nome);
@@ -43,7 +45,7 @@ router.post('/', exigirPapel('admin'), async (req, res) => {
 });
 
 // Renomear e/ou ativar/desativar. Não existe exclusão: a unidade tem histórico (lançamentos, boletos...).
-router.put('/:id', exigirPapel('admin'), async (req, res) => {
+router.put('/:id', exigirPapel('superadmin'), async (req, res) => {
   const { nome, ativa } = req.body;
   const campos = [];
   const valores = [];
