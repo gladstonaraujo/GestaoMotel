@@ -200,22 +200,57 @@ function montarTiposDespesa(){
 }
 
 /* ---- gerenciar tipos de despesa (só o diretor) ---- */
+function abrirDialogTiposDespesa(){
+  if(usuario.papel!=='admin') return;
+  desenharTiposDespesa();
+  const modal=document.getElementById('modal-tipos-despesa');
+  modal.classList.remove('saindo','oculto');
+  document.addEventListener('keydown',teclaDialogTiposDespesa);
+  // sem foco automático em tela de toque: o teclado virtual taparia a lista
+  if(window.matchMedia('(pointer:fine)').matches) setTimeout(()=>document.getElementById('ftd-nome')?.focus(),50);
+}
+
+function fecharDialogTiposDespesa(){
+  const modal=document.getElementById('modal-tipos-despesa');
+  if(!modal || modal.classList.contains('oculto')) return;
+  document.removeEventListener('keydown',teclaDialogTiposDespesa);
+  modal.classList.add('saindo');
+  setTimeout(()=>modal.classList.add('oculto'),150);
+}
+
+function teclaDialogTiposDespesa(e){
+  if(e.key==='Escape') fecharDialogTiposDespesa();
+}
+
+const ICONES_TIPO_DESPESA={
+  renomear:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',
+  desativar:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  reativar:'<path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.8L3 8"/><path d="M3 3v5h5"/>',
+  excluir:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>'
+};
+function botaoTipoDespesa(acao,id,rotulo,icone,extra){
+  return `<button type="button" class="tipo-acao${extra||''}" data-click="${acao}('${escArg(id)}')" title="${rotulo}" aria-label="${rotulo}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONES_TIPO_DESPESA[icone]}</svg></button>`;
+}
+
 function desenharTiposDespesa(){
-  const painel=document.getElementById('painel-tipos-despesa');
-  if(!painel) return;
   const ehAdmin=usuario.papel==='admin';
-  painel.classList.toggle('oculto', !ehAdmin);
-  if(!ehAdmin) return;
-  document.getElementById('tab-tipos-despesa').innerHTML = AppEstado.dados.tiposDespesa.map(t=>`
-    <tr>
-      <td>${esc(t.nome)}</td>
-      <td>${t.ativo?'<span class="selo dia">Ativo</span>':'<span class="selo noite">Desativado</span>'}</td>
-      <td class="n">
-        <button class="btn-mini" data-click="renomearTipoDespesa('${escArg(t.id)}')">Renomear</button>
-        <button class="btn-mini" data-click="alternarTipoDespesa('${escArg(t.id)}')">${t.ativo?'Desativar':'Reativar'}</button>
-        <button class="btn-mini" data-click="excluirTipoDespesa('${escArg(t.id)}')">Excluir</button>
-      </td>
-    </tr>`).join('') || '<tr><td colspan="3" class="vazio">Nenhum tipo cadastrado.</td></tr>';
+  document.getElementById('btn-tipos-despesa')?.classList.toggle('oculto', !ehAdmin);
+  const lista=document.getElementById('tab-tipos-despesa');
+  if(!ehAdmin || !lista) return;
+  const tipos=AppEstado.dados.tiposDespesa;
+  lista.innerHTML = tipos.map(t=>`
+    <li class="tipo-linha${t.ativo?'':' inativo'}">
+      <span class="tipo-nome">${esc(t.nome)}</span>
+      ${t.ativo?'':'<span class="tipo-etiqueta">Desativado</span>'}
+      <span class="tipo-acoes">
+        ${botaoTipoDespesa('renomearTipoDespesa',t.id,'Renomear','renomear')}
+        ${botaoTipoDespesa('alternarTipoDespesa',t.id,t.ativo?'Desativar':'Reativar',t.ativo?'desativar':'reativar')}
+        ${botaoTipoDespesa('excluirTipoDespesa',t.id,'Excluir','excluir',' perigo')}
+      </span>
+    </li>`).join('') || '<li class="tipo-linha"><span class="tipo-nome">Nenhum tipo cadastrado.</span></li>';
+  const ativos=tipos.filter(t=>t.ativo).length;
+  const contagem=document.getElementById('contagem-tipos-despesa');
+  if(contagem) contagem.textContent=`${ativos} ativo${ativos===1?'':'s'} · ${tipos.length} no total`;
 }
 
 async function atualizarAposMudarTipos(){
