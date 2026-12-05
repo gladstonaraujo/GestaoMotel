@@ -59,6 +59,7 @@ function protegido(fn, nome){
  'montarCheckboxesUnidades','mudarPapelForm','limparFormUsuario','editarUsuario','excluirUsuario','salvarUsuario',
  'desenharUsuarios','desenharRede','alternarGrupoChecklist','desenharDashboardVistoria',
  'prevejaFotoImposto','removerFotoImposto','nomeTipoConta','competenciaBr','salvarImposto',
+ 'salvarTipoDespesa','renomearTipoDespesa','alternarTipoDespesa','excluirTipoDespesa','desenharTiposDespesa','montarTiposDespesa',
  'marcarImpostoPago','desenharImpostos','intervaloRelatorio','mudarPeriodoRelatorio','secoesRelatorioSelecionadas',
  'calcularDadosRelatorio','desenharRelatorio','baixarRelatorioResumido','copiarRelatorio',
  'linhaChecklistHTML','atualizarVisibilidadeFotoVistoria','modoVistoriaAtual',

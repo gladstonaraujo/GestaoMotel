@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const { autenticar, exigirUnidade, exigirPapel, exigirAcessoAoRegistro } = require('../middleware/auth');
 const { registrarExclusao } = require('./historicoExclusoes');
-const { hoje: hojeBelem, dataDoPlantao, turnoAtual } = require('../utils/data');
+const { hoje: hojeBelem } = require('../utils/data');
 
 const router = express.Router();
 router.use(autenticar);
@@ -20,6 +20,8 @@ router.post('/', exigirUnidade, exigirPapel('gerente', 'admin'), async (req, res
   if (!tipo || !descricao || !valor || !vencimento) {
     return res.status(400).json({ erro: 'Preencha tipo, descrição, valor e vencimento.' });
   }
+  const { rows: tipoOk } = await db.query('SELECT 1 FROM tipos_despesa WHERE id=$1 AND ativo', [tipo]);
+  if (!tipoOk.length) return res.status(400).json({ erro: 'Tipo de despesa inválido ou desativado.' });
   // o formulário manda "AAAA-MM" (campo tipo mês); a coluna é DATE, então completa com o dia 1
   const competenciaData = competencia ? (competencia.length === 7 ? competencia + '-01' : competencia) : null;
   const { rows } = await db.query(
@@ -30,41 +32,14 @@ router.post('/', exigirUnidade, exigirPapel('gerente', 'admin'), async (req, res
   res.status(201).json(rows[0]);
 });
 
-// Marca como paga e gera a saída no caixa, no plantão em andamento, com a forma de pagamento escolhida
+// Marca como paga. Despesa NÃO mexe no caixa: não gera lançamento nem entra no fechamento do plantão.
 router.post('/:id/marcar-pago', exigirAcessoAoRegistro('contas_fixas'), exigirPapel('gerente', 'admin'), async (req, res) => {
-  const formaPagamento = req.body?.forma_pagamento || 'pix';
-  if (!['dinheiro', 'pix'].includes(formaPagamento)) {
-    return res.status(400).json({ erro: 'Forma de pagamento inválida.' });
-  }
   const { rows } = await db.query('SELECT * FROM contas_fixas WHERE id=$1', [req.params.id]);
   const conta = rows[0];
   if (!conta) return res.status(404).json({ erro: 'Conta não encontrada.' });
   if (conta.status === 'pago') return res.status(409).json({ erro: 'Essa conta já está paga.' });
-  const hoje = hojeBelem();
-  const categoria = conta.tipo === 'imposto' ? 'impostos' : 'fixas';
-
-  const client = await db.pool.connect();
-  try {
-    await client.query('BEGIN');
-    const { rows: lanc } = await client.query(
-      `INSERT INTO lancamentos (unidade_id, data, turno, tipo, categoria_id, valor, observacao, lancado_por, foto_url,
-                                forma_pagamento_saida, registrado_em)
-       VALUES ($1,$2,$3,'saida',$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-      [conta.unidade_id, dataDoPlantao(), turnoAtual(), categoria, conta.valor, `${conta.tipo} — ${conta.descricao}`,
-       req.usuario.id, conta.foto_url, formaPagamento, hoje]
-    );
-    await client.query(
-      'UPDATE contas_fixas SET status=\'pago\', data_pagamento=$1, lancamento_id=$2 WHERE id=$3',
-      [hoje, lanc[0].id, req.params.id]
-    );
-    await client.query('COMMIT');
-    res.json({ ok: true });
-  } catch (e) {
-    await client.query('ROLLBACK');
-    throw e;
-  } finally {
-    client.release();
-  }
+  await db.query("UPDATE contas_fixas SET status='pago', data_pagamento=$1 WHERE id=$2", [hojeBelem(), req.params.id]);
+  res.json({ ok: true });
 });
 
 // Apagar só a foto do comprovante — exige a permissão 'apagar_comprovantes'
@@ -76,7 +51,7 @@ router.delete('/:id/foto', exigirAcessoAoRegistro('contas_fixas'), async (req, r
   const c = rows[0];
   if (c) {
     await registrarExclusao({
-      tipo: 'Comprovante', descricao: `Foto apagada — Impostos e Energia: ${c.descricao}`,
+      tipo: 'Comprovante', descricao: `Foto apagada — Despesas: ${c.descricao}`,
       unidade_id: c.unidade_id, excluido_por: req.usuario.id
     });
   }
@@ -93,7 +68,7 @@ router.delete('/:id', exigirAcessoAoRegistro('contas_fixas'), async (req, res) =
   await db.query('DELETE FROM contas_fixas WHERE id=$1', [req.params.id]);
   if (c) {
     await registrarExclusao({
-      tipo: 'Imposto/Conta fixa', descricao: `${c.tipo} — ${c.descricao} — R$ ${c.valor} — ${c.status === 'pago' ? 'já estava paga' : 'pendente'}`,
+      tipo: 'Despesa', descricao: `${c.tipo} — ${c.descricao} — R$ ${c.valor} — ${c.status === 'pago' ? 'já estava paga' : 'pendente'}`,
       unidade_id: c.unidade_id, excluido_por: req.usuario.id
     });
   }

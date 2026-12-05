@@ -228,6 +228,7 @@ async function recarregarContasFixas(){
   const ids = unidadesDoUsuario();
   const listas = await Promise.all(ids.map(id => api('/contas-fixas?unidade_id='+encodeURIComponent(id))));
   AppEstado.dados.contasFixas = listas.flat().map(contaFixaApiParaLocal);
+  AppEstado.dados.tiposDespesa = await api('/tipos-despesa');
 }
 
 function notaFiscalApiParaLocal(row){

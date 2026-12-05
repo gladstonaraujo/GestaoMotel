@@ -270,7 +270,7 @@ function barras(itens,total,classe,mostrarValor=true){
 }
 
 function nomeTipoConta(t){
-  return {imposto:'Imposto', energia:'Energia elétrica', agua:'Água', internet:'Internet/sistema', outra:'Outra conta fixa'}[t] || t;
+  return (AppEstado.dados.tiposDespesa.find(x=>x.id===t)||{}).nome || t;
 }
 
 function nomeMotivoVencido(m){

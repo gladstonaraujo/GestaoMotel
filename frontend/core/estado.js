@@ -17,7 +17,7 @@ const TABS_DISPONIVEIS = [
   {id:'comprovantes', nome:'Comprovantes'},
   {id:'boletos',      nome:'Boletos e Pix'},
   {id:'fechamento',   nome:'Fechamento'},
-  {id:'impostos',     nome:'Impostos e Energia'},
+  {id:'impostos',     nome:'Despesas'},
   {id:'funcionarios', nome:'Funcionários'},
   {id:'vencidos',     nome:'Produtos Vencidos'},
   {id:'produtos',     nome:'Cadastro de Produtos'},
@@ -54,7 +54,7 @@ const SETORES_COMPROVANTES = [
   {id:'lancamentos',   nome:'Lançamentos do dia a dia'},
   {id:'boletos',       nome:'Boletos e Pix'},
   {id:'boletos-admin', nome:'Boletos Administrativo'},
-  {id:'impostos',      nome:'Impostos e Energia'}
+  {id:'impostos',      nome:'Despesas'}
 ];
 function setoresComprovantesPadraoPorPapel(papel){
   return {
@@ -80,7 +80,7 @@ const PERMISSOES_FINANCEIRAS = [
   {id:'excluir_lancamentos', nome:'Excluir lançamentos (entrada/saída)'},
   {id:'editar_valores',      nome:'Editar valores de lançamentos já salvos'},
   {id:'apagar_comprovantes', nome:'Apagar fotos de comprovantes'},
-  {id:'excluir_boletos',     nome:'Excluir boletos e contas fixas (Impostos/Energia)'}
+  {id:'excluir_boletos',     nome:'Excluir boletos e despesas'}
 ];
 // por padrão, ninguém além do diretor mexe em dado financeiro já salvo —
 // só quem o diretor autorizar explicitamente ganha essas permissões
@@ -94,7 +94,7 @@ function temPermissaoFinanceira(u, id){
 
 const AppEstado = {
   dados: {
-    usuarios: [], lancamentos: [], boletos: [], contasFixas: [], funcionarios: [],
+    usuarios: [], lancamentos: [], boletos: [], contasFixas: [], tiposDespesa: [], funcionarios: [],
     faltas: [], trocas: [], produtosVencidos: [], produtos: [], suitesConfig: [], revparRegistros: [],
     manutencoes: [], boletosAdmin: [], consumosPlantao: [], historicoExclusoes: [],
     notasFiscais: [], vistorias: [], itensVistoria: [], itensVistoriaRapida: []

@@ -26,6 +26,7 @@ const ACOES_PERMITIDAS = new Set([
   'salvarManutencao','salvarNotaFiscal','salvarParcela','salvarProdutoVencido',
   'salvarRevpar','salvarUsuario','salvarVistoria','usarAbasPadrao',
   'filtrarImpostos','limparFiltrosImpostos',
+  'salvarTipoDespesa','renomearTipoDespesa','alternarTipoDespesa','excluirTipoDespesa',
   'editarProdutoCatalogo','alternarStatusProduto','salvarProdutoCatalogo','limparFormProduto',
   'abrirDialogNovoProduto','fecharDialogProduto',
   'abrirDialogCategoriasProdutos','fecharDialogCategoriasProdutos','salvarCategoriaProduto',

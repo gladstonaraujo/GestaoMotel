@@ -1,5 +1,5 @@
 /* Módulo Financeiro
- * Boletos e Pix, impostos e energia, notas fiscais e boletos administrativos.
+ * Boletos e Pix, despesas, notas fiscais e boletos administrativos.
  */
 
 /* =========== BOLETOS E PIX =========== */
@@ -179,7 +179,97 @@ async function copiarCodigoBoleto(i){
   }
 }
 
-/* =========== IMPOSTOS E ENERGIA =========== */
+/* =========== DESPESAS (não entram no caixa do dia) =========== */
+// Os tipos vêm do servidor (o diretor gerencia). O formulário só oferece os ativos; o filtro oferece
+// todos, porque despesas antigas podem ter um tipo hoje desativado.
+function montarTiposDespesa(){
+  const tipos=AppEstado.dados.tiposDespesa;
+  const opcoes=lista=>lista.map(t=>`<option value="${esc(t.id)}">${esc(t.nome)}${t.ativo?'':' (desativado)'}</option>`).join('');
+  const selForm=document.getElementById('fi-tipo');
+  if(selForm){
+    const atual=selForm.value;
+    selForm.innerHTML=opcoes(tipos.filter(t=>t.ativo));
+    if(atual) selForm.value=atual;
+  }
+  const selFiltro=document.getElementById('filtro-imp-tipo');
+  if(selFiltro){
+    const atual=selFiltro.value||'todos';
+    selFiltro.innerHTML='<option value="todos">Todos os tipos</option>'+opcoes(tipos);
+    selFiltro.value=atual;
+  }
+}
+
+/* ---- gerenciar tipos de despesa (só o diretor) ---- */
+function desenharTiposDespesa(){
+  const painel=document.getElementById('painel-tipos-despesa');
+  if(!painel) return;
+  const ehAdmin=usuario.papel==='admin';
+  painel.classList.toggle('oculto', !ehAdmin);
+  if(!ehAdmin) return;
+  document.getElementById('tab-tipos-despesa').innerHTML = AppEstado.dados.tiposDespesa.map(t=>`
+    <tr>
+      <td>${esc(t.nome)}</td>
+      <td>${t.ativo?'<span class="selo dia">Ativo</span>':'<span class="selo noite">Desativado</span>'}</td>
+      <td class="n">
+        <button class="btn-mini" data-click="renomearTipoDespesa('${escArg(t.id)}')">Renomear</button>
+        <button class="btn-mini" data-click="alternarTipoDespesa('${escArg(t.id)}')">${t.ativo?'Desativar':'Reativar'}</button>
+        <button class="btn-mini" data-click="excluirTipoDespesa('${escArg(t.id)}')">Excluir</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="3" class="vazio">Nenhum tipo cadastrado.</td></tr>';
+}
+
+async function atualizarAposMudarTipos(){
+  await recarregarContasFixas();
+  desenharImpostos();
+}
+
+async function salvarTipoDespesa(){
+  const campo=document.getElementById('ftd-nome');
+  const msg=document.getElementById('msg-tipo-despesa');
+  const nome=campo.value.trim();
+  if(!nome){ msg.style.color='var(--saida)'; msg.textContent='Informe o nome do tipo.'; return; }
+  try{
+    await api('/tipos-despesa', { method:'POST', body: JSON.stringify({ nome }) });
+  }catch(e){
+    msg.style.color='var(--saida)'; msg.textContent=e.message; return;
+  }
+  campo.value='';
+  msg.style.color='var(--entrada)'; msg.textContent=`Tipo "${nome}" adicionado.`;
+  setTimeout(()=>{ msg.textContent=''; },5000);
+  await atualizarAposMudarTipos();
+}
+
+async function renomearTipoDespesa(id){
+  const t=AppEstado.dados.tiposDespesa.find(x=>x.id===id);
+  if(!t) return;
+  const nome=await pedirValor('Novo nome do tipo:', t.nome);
+  if(nome===null || !nome.trim() || nome.trim()===t.nome) return;
+  try{
+    await api('/tipos-despesa/'+encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ nome: nome.trim() }) });
+  }catch(e){ avisar(e.message); return; }
+  await atualizarAposMudarTipos();
+}
+
+async function alternarTipoDespesa(id){
+  const t=AppEstado.dados.tiposDespesa.find(x=>x.id===id);
+  if(!t) return;
+  if(t.ativo && !await confirmarAcao(`Desativar "${t.nome}"? Ele some do formulário de nova despesa, mas as despesas já lançadas continuam com esse tipo. Dá pra reativar depois.`)) return;
+  try{
+    await api('/tipos-despesa/'+encodeURIComponent(id), { method:'PUT', body: JSON.stringify({ ativo: !t.ativo }) });
+  }catch(e){ avisar(e.message); return; }
+  await atualizarAposMudarTipos();
+}
+
+async function excluirTipoDespesa(id){
+  const t=AppEstado.dados.tiposDespesa.find(x=>x.id===id);
+  if(!t) return;
+  if(!await confirmarAcao(`Excluir o tipo "${t.nome}"? Só é possível se nenhuma despesa usa esse tipo; senão, desative.`)) return;
+  try{
+    await api('/tipos-despesa/'+encodeURIComponent(id), { method:'DELETE' });
+  }catch(e){ avisar(e.message); return; }
+  await atualizarAposMudarTipos();
+}
+
 function prevejaFotoImposto(input){
   const arq = input.files && input.files[0];
   if(!arq) return;
@@ -245,22 +335,21 @@ async function salvarImposto(){
   document.getElementById('fi-competencia').value='';
   removerFotoImposto();
   msg.style.color='var(--entrada)';
-  msg.textContent='Conta salva. Marque como paga quando fizer o pagamento.';
+  msg.textContent='Despesa salva. Marque como paga quando fizer o pagamento.';
   setTimeout(()=>{ msg.textContent=''; },5000);
   desenharImpostos();
 }
 
 async function marcarImpostoPago(i){
   const c=AppEstado.dados.contasFixas[i];
-  const forma=await escolherFormaPagamento(`Marcar "${c.descricao}" (${fmt(c.valor)}) como paga? A saída entra no caixa do plantão atual.`);
-  if(!forma) return;
+  if(!await confirmarAcao(`Marcar "${c.descricao}" (${fmt(c.valor)}) como paga? Despesa não entra no caixa do dia.`)) return;
   try{
-    await api('/contas-fixas/'+c.id+'/marcar-pago', { method:'POST', body: JSON.stringify({ forma_pagamento: forma }) });
+    await api('/contas-fixas/'+c.id+'/marcar-pago', { method:'POST', body: JSON.stringify({}) });
   }catch(e){
     avisar(e.message);
     return;
   }
-  await Promise.all([recarregarContasFixas(), recarregarLancamentos()]);
+  await recarregarContasFixas();
   desenhar();
 }
 
@@ -281,9 +370,11 @@ function limparFiltrosImpostos(){
 }
 
 function desenharImpostos(){
+  montarTiposDespesa();
+  desenharTiposDespesa();
   const un=unidadeAtual();
   const podeExcluir = temPermissaoFinanceira(usuario,'excluir_boletos');
-  document.getElementById('titulo-impostos').textContent='Contas de '+nomeUnidade(un);
+  document.getElementById('titulo-impostos').textContent='Despesas de '+nomeUnidade(un);
 
   const filtroBusca = (document.getElementById('filtro-imp-busca')?.value || '').trim().toLowerCase();
   const filtroStatus = document.getElementById('filtro-imp-status')?.value || 'todos';
@@ -314,7 +405,7 @@ function desenharImpostos(){
   if(elResumo){
     if(temFiltroAtivo){
       const totalValor = lista.reduce((acc, c)=> acc + (Number(c.valor) || 0), 0);
-      elResumo.textContent = `Exibindo ${lista.length} de ${listaCompleta.length} conta(s) filtrada(s) · Total: ${fmt(totalValor)}`;
+      elResumo.textContent = `Exibindo ${lista.length} de ${listaCompleta.length} despesa(s) filtrada(s) · Total: ${fmt(totalValor)}`;
       elResumo.classList.remove('oculto');
     } else {
       elResumo.textContent = '';
@@ -323,8 +414,8 @@ function desenharImpostos(){
   }
 
   const msgVazio = temFiltroAtivo
-    ? 'Nenhuma conta encontrada com os filtros selecionados.'
-    : 'Nenhuma conta cadastrada para esta unidade.';
+    ? 'Nenhuma despesa encontrada com os filtros selecionados.'
+    : 'Nenhuma despesa cadastrada para esta unidade.';
 
   document.getElementById('tab-impostos').innerHTML = lista.length ? lista.map(c=>{
     const atrasado = c.status==='pendente' && c.vencimento < hojeStr;
@@ -349,12 +440,12 @@ function desenharImpostos(){
 
 async function excluirContaFixa(i){
   if(!temPermissaoFinanceira(usuario,'excluir_boletos')){
-    avisar('Você não tem permissão pra excluir contas. Fale com o diretor.');
+    avisar('Você não tem permissão pra excluir despesas. Fale com o diretor.');
     return;
   }
   const c=AppEstado.dados.contasFixas[i];
   if(!c) return;
-  const avisoPago = c.status==='pago' ? ' Essa conta já foi paga — a saída lançada no caixa continua lá, só o registro da conta some.' : '';
+  const avisoPago = c.status==='pago' ? ' Essa despesa já foi paga — só o registro dela some.' : '';
   if(!await confirmarAcao(`Excluir "${c.descricao}" (${fmt(c.valor)})? Essa ação não pode ser desfeita.${avisoPago}`)) return;
   try{
     await api('/contas-fixas/'+c.id, { method:'DELETE' });
@@ -362,7 +453,7 @@ async function excluirContaFixa(i){
     avisar(e.message);
     return;
   }
-  registrarExclusao('Imposto/Conta fixa', `${nomeTipoConta(c.tipo)} — ${c.descricao} — ${fmt(c.valor)} — ${c.status==='pago'?'já estava paga':'pendente'}`, c.unidade);
+  registrarExclusao('Despesa', `${nomeTipoConta(c.tipo)} — ${c.descricao} — ${fmt(c.valor)} — ${c.status==='pago'?'já estava paga':'pendente'}`, c.unidade);
   await recarregarContasFixas();
   desenharImpostos();
 }

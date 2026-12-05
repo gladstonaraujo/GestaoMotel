@@ -41,6 +41,7 @@ app.use(express.static(usarDist ? frontendDist : path.join(RAIZ, '..', 'frontend
 app.use('/api/uploads', require('./routes/uploads'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/unidades', require('./routes/unidades'));
+app.use('/api/tipos-despesa', require('./routes/tiposDespesa'));
 app.use('/api/usuarios', require('./routes/usuarios'));
 app.use('/api/lancamentos', require('./routes/lancamentos'));
 app.use('/api/boletos', require('./routes/boletos'));
