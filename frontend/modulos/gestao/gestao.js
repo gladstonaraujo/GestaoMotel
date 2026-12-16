@@ -211,6 +211,7 @@ const ICONES_FUNC={
   editar:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',
   excluir:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
   equipe:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.6a3.5 3.5 0 010 6.8M21.5 20a6.5 6.5 0 00-4-6"/>',
+  bolo:'<path d="M4 20h16v-6a2 2 0 00-2-2H6a2 2 0 00-2 2zM4 16c2 0 2 1.5 4 1.5S10 16 12 16s2 1.5 4 1.5S18 16 20 16M12 12V8M12 3.5c1 1.2 1 2 0 2.8-1-.8-1-1.6 0-2.8z"/>',
   falta:'<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 14.5l5 3.5M14.5 14.5l-5 3.5"/>',
   troca:'<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>'
 };
@@ -303,6 +304,32 @@ if(!window.__abasFuncionariosPreparadas){
 }
 
 /* ---------- métricas ---------- */
+/* Aniversariantes de hoje e dos próximos 7 dias (aparece só na aba Equipe) */
+function desenharAniversariantes(){
+  const caixa=document.getElementById('func-aniv');
+  if(!caixa) return;
+  const un=unidadeAtual();
+  const [ay,am,ad]=hoje().split('-').map(Number);
+  const hojeUtc=Date.UTC(ay,am-1,ad);
+  const itens=[];
+  AppEstado.dados.funcionarios.filter(f=>f.unidade===un && f.dataNascimento).forEach(f=>{
+    const [ny,nm,nd]=String(f.dataNascimento).slice(0,10).split('-').map(Number);
+    let ano=ay, prox=Date.UTC(ano,nm-1,nd);
+    if(prox<hojeUtc){ ano=ay+1; prox=Date.UTC(ano,nm-1,nd); }
+    const dias=Math.round((prox-hojeUtc)/86400000);
+    if(dias<=7) itens.push({f,dias,idade:ano-ny,dm:`${String(nd).padStart(2,'0')}/${String(nm).padStart(2,'0')}`});
+  });
+  itens.sort((a,b)=>a.dias-b.dias);
+  caixa.classList.toggle('oculto',!itens.length);
+  if(!itens.length){ caixa.innerHTML=''; return; }
+  const quando=i=>i.dias===0?'hoje':i.dias===1?'amanhã':`${i.dm} · em ${i.dias} dias`;
+  caixa.innerHTML=`<div class="func-aniv-titulo">${svgFunc('bolo')}<strong>Aniversariantes</strong><small>hoje e próximos 7 dias</small></div>
+    <ul>${itens.slice(0,6).map(i=>{ const tom=tomAvatar(i.f.nome); return `<li class="${i.dias===0?'hoje':''}">
+      <span class="func-avatar tom-${tom}" aria-hidden="true">${esc(iniciaisNome(i.f.nome))}</span>
+      <span class="func-id"><strong>${esc(i.f.nome)}</strong><small>${quando(i)} · ${i.idade} anos</small></span></li>`; }).join('')}</ul>
+    ${itens.length>6?`<p class="func-troca-mais">+${itens.length-6} ${itens.length-6===1?'outro aniversariante':'outros aniversariantes'}</p>`:''}`;
+}
+
 /* Trocas de plantão em andamento (o plantão da troca é o de agora) ou próximas (até 3 dias) */
 function desenharTrocasAtivas(){
   const caixa=document.getElementById('func-trocas-ativas');
@@ -386,6 +413,7 @@ function contagemAba(id,n){
 /* ---------- equipe e faltas ---------- */
 function desenharFuncionarios(){
   desenharTrocasAtivas();
+  desenharAniversariantes();
   desenharDashboardFuncionarios();
   const un=unidadeAtual();
   document.getElementById('eyebrow-funcionarios').textContent='Pessoas · '+nomeUnidade(un);

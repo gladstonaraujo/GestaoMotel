@@ -389,3 +389,15 @@
   .func-plantoes{grid-template-columns:1fr}
   .func-plantao-troca{justify-self:center;transform:rotate(90deg)}
 }
+
+/* aniversariantes na aba Equipe */
+.func-aniv{margin-bottom:16px;padding:14px 16px 16px;background:var(--card);border:1px solid var(--line);border-radius:var(--raio);box-shadow:var(--sombra-1)}
+.func-aniv-titulo{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13.5px}
+.func-aniv-titulo svg{width:18px;height:18px;fill:none;stroke:var(--dia);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.func-aniv-titulo small{color:var(--slate);font-size:12.5px}
+.func-aniv ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.func-aniv li{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 10px;border-radius:10px;background:var(--bg-tabela-cabecalho)}
+.func-aniv li.hoje{background:var(--dia-fraca)}
+.func-aniv li.hoje small{color:var(--dia);font-weight:600}
+.func-aniv .func-avatar{width:34px;height:34px;font-size:12px;flex:none}
+.func-aniv .func-troca-mais{margin:10px 2px 0}

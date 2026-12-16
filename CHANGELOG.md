@@ -14,6 +14,7 @@ quando a opção "Registrar a publicação no CHANGELOG" está marcada).
 ## [Não publicado]
 
 ### Adicionado
+- **Funcionários:** a aba Equipe mostra os **aniversariantes** de hoje e dos próximos 7 dias (nome, quando e idade que completam).
 - **Funcionários, nova organização:** a tela virou três abas (**Equipe**, **Faltas**, **Trocas de plantão**) com contagem em cada uma, métricas resumidas no topo e busca na equipe. Registrar falta e registrar troca agora abrem dialogs, como adicionar/editar funcionário. Estados vazios explicam o próximo passo (faltas e trocas pedem equipe cadastrada; troca pede ao menos duas pessoas) e quem não é gerente/diretor não vê os botões que não pode usar.
 - **Funcionários:** campo opcional **Data de nascimento** no dialog.
 - **Funcionários:** dá para **editar** nome, cargo, telefone, CPF e admissão (nova rota `PUT /funcionarios/:id`).

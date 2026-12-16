@@ -4,7 +4,7 @@
 //      node seed-teste.js --limpar   (remove só o que este script criou)
 require('dotenv').config();
 const db = require('./db');
-const { dataDoPlantao, turnoAtual } = require('./utils/data');
+const { hoje, dataDoPlantao, turnoAtual } = require('./utils/data');
 
 if (process.env.NODE_ENV === 'production') {
   console.error('Recusado: seed-teste.js é só para desenvolvimento.');
@@ -95,6 +95,21 @@ async function criar() {
     trocas++;
   }
   console.log(`Faltas de teste: ${faltas} | Trocas de plantão de teste: ${trocas}`);
+
+  // Datas de nascimento: espalhadas pelo ano, e três aniversariantes relativos a hoje (hoje, em 2 e em 6 dias).
+  // Refeitas a cada execução, para sempre haver aniversariantes por perto.
+  const [hy, hm, hd] = hoje().split('-').map(Number);
+  const aniv = (dias, ano) => { const d = new Date(Date.UTC(hy, hm - 1, hd + dias)); return `${ano}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
+  for (const unidade of UNIDADES) {
+    const { rows: fs } = await db.query(
+      'SELECT id FROM funcionarios WHERE unidade_id=$1 AND documento LIKE $2 ORDER BY nome', [unidade, `${MARCA_DOC}%`]);
+    for (const [i, f] of fs.entries()) {
+      const nasc = i === 0 ? aniv(0, 1990) : i === 1 ? aniv(2, 1987) : i === 2 ? aniv(6, 1995)
+        : aniv(20 + i * 37, 1980 + i); // o resto fica longe da janela de 7 dias
+      await db.query('UPDATE funcionarios SET data_nascimento=$1 WHERE id=$2', [nasc, f.id]);
+    }
+  }
+  console.log('Datas de nascimento de teste definidas (3 aniversariantes por unidade nos próximos 7 dias).');
 
   // Trocas ATIVAS: dependem do relógio, então são refeitas a cada execução.
   // Uma acontecendo agora (plantão e turno atuais) e uma próxima (amanhã, mesmo turno).
