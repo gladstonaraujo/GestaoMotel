@@ -224,6 +224,7 @@ CREATE TABLE funcionarios (
   telefone        TEXT,
   documento       TEXT,          -- CPF
   data_admissao   DATE,
+  data_nascimento DATE,
   ativo           BOOLEAN NOT NULL DEFAULT true,
   criado_por      UUID REFERENCES usuarios(id),
   criado_em       TIMESTAMPTZ NOT NULL DEFAULT now()

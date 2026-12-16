@@ -22,7 +22,7 @@ const ACOES_PERMITIDAS = new Set([
   'removerFotoNotaFiscal','removerFotoParcela','removerFotoTroca','removerFotoVencido',
   'removerFotoVistoria','removerItemConsumoPendente','sair','salvarBoleto',
   'salvarBoletoAdmin','salvarCategoriaSuite','salvarConsumoPlantao','salvarFalta',
-  'salvarFuncionario','salvarImposto','salvarItemVistoria','salvarLancamento',
+  'salvarFuncionario','mudarAbaFuncionarios','abrirDialogFalta','fecharDialogFalta','abrirDialogTroca','fecharDialogTroca','abrirDialogFuncionario','editarFuncionario','fecharDialogFuncionario','salvarImposto','salvarItemVistoria','salvarLancamento',
   'salvarManutencao','salvarNotaFiscal','salvarParcela','salvarProdutoVencido',
   'salvarRevpar','salvarUsuario','salvarVistoria','usarAbasPadrao',
   'filtrarImpostos','limparFiltrosImpostos',

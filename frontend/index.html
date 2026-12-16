@@ -180,6 +180,177 @@
   </div>
 </div>
 
+<!-- Modal Funcionário: adicionar e editar -->
+<div id="modal-funcionario" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-funcionario">
+  <form class="modal-caixa dialogo-func" data-submit="salvarFuncionario()" novalidate>
+    <header class="dialogo-func-topo">
+      <h3 id="titulo-modal-funcionario">Adicionar funcionário</h3>
+      <button type="button" class="dialogo-func-fechar" data-click="fecharDialogFuncionario()" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <div class="dialogo-func-campos">
+      <div class="campo-largo">
+        <label for="ff-nome">Nome completo</label>
+        <input id="ff-nome" placeholder="ex.: Fernanda Rocha" maxlength="120" autocomplete="off">
+      </div>
+      <div class="campo-largo">
+        <label for="ff-cargo">Cargo</label>
+        <select id="ff-cargo">
+          <option value="recepcao">Recepção</option>
+          <option value="caixa_volante">Operador(a) de caixa volante</option>
+          <option value="cozinha">Cozinha</option>
+          <option value="camareira">Camareira</option>
+          <option value="fiscal_apoio">Fiscal de apoio</option>
+          <option value="lavanderia">Lavanderia</option>
+          <option value="manutencao">Manutenção</option>
+          <option value="gerente">Gerente</option>
+          <option value="outro">Outro</option>
+        </select>
+      </div>
+      <div>
+        <label for="ff-telefone">Telefone</label>
+        <input id="ff-telefone" type="tel" inputmode="tel" placeholder="(96) 99999-0000" autocomplete="off">
+      </div>
+      <div>
+        <label for="ff-documento">CPF</label>
+        <input id="ff-documento" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off">
+      </div>
+      <div>
+        <label for="ff-nascimento">Data de nascimento</label>
+        <input type="date" id="ff-nascimento">
+      </div>
+      <div>
+        <label for="ff-admissao">Data de admissão</label>
+        <input type="date" id="ff-admissao">
+      </div>
+    </div>
+
+    <p id="msg-funcionario" class="dialogo-func-msg" role="alert" aria-live="polite"></p>
+
+    <footer class="dialogo-func-rodape">
+      <button type="button" class="btn-cancelar" data-click="fecharDialogFuncionario()">Cancelar</button>
+      <button type="submit" class="btn-salvar" id="btn-salvar-funcionario">Adicionar</button>
+    </footer>
+  </form>
+</div>
+
+<!-- Modal Falta -->
+<div id="modal-falta" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-falta">
+  <form class="modal-caixa dialogo-func" data-submit="salvarFalta()" novalidate>
+    <header class="dialogo-func-topo">
+      <h3 id="titulo-modal-falta">Registrar falta</h3>
+      <button type="button" class="dialogo-func-fechar" data-click="fecharDialogFalta()" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <div class="dialogo-func-campos">
+      <div>
+        <label for="ffalta-funcionario">Funcionário</label>
+        <select id="ffalta-funcionario"></select>
+      </div>
+      <div>
+        <label for="ffalta-data">Data</label>
+        <input type="date" id="ffalta-data">
+      </div>
+      <div class="campo-largo">
+        <label for="ffalta-motivo">Motivo</label>
+        <input id="ffalta-motivo" placeholder="ex.: atestado médico, imprevisto pessoal" maxlength="200" autocomplete="off">
+      </div>
+      <div class="campo-largo">
+        <label class="func-opcao">
+          <input type="checkbox" id="ffalta-justificada" data-change="atualizarRotuloAtestado()">
+          <span><strong>Falta justificada</strong><small>Com atestado ou aviso prévio. Exige anexo.</small></span>
+        </label>
+      </div>
+      <div class="campo-largo">
+        <label id="lbl-atestado">Atestado ou comprovante (opcional)</label>
+        <div class="campo-foto">
+          <button type="button" class="btn-anexar" data-click="document.getElementById('ffalta-foto').click()">Anexar fotos</button>
+          <input type="file" id="ffalta-foto" accept="image/*" capture="environment" multiple data-change="prevejaFotoAtestado(this)">
+          <span id="previa-foto-atestado-vazia" class="sem-foto-txt">Nenhuma foto anexada</span>
+          <div id="fotos-pendentes-atestado" class="func-fotos"></div>
+        </div>
+      </div>
+    </div>
+
+    <p id="msg-falta" class="dialogo-func-msg" role="alert" aria-live="polite"></p>
+
+    <footer class="dialogo-func-rodape">
+      <button type="button" class="btn-cancelar" data-click="fecharDialogFalta()">Cancelar</button>
+      <button type="submit" class="btn-salvar" id="btn-salvar-falta">Registrar falta</button>
+    </footer>
+  </form>
+</div>
+
+<!-- Modal Troca de plantão -->
+<div id="modal-troca" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-troca">
+  <form class="modal-caixa dialogo-func dialogo-func-largo" data-submit="registrarTroca()" novalidate>
+    <header class="dialogo-func-topo">
+      <h3 id="titulo-modal-troca">Registrar troca de plantão</h3>
+      <button type="button" class="dialogo-func-fechar" data-click="fecharDialogTroca()" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <fieldset class="func-turnos">
+      <legend>Turno da troca</legend>
+      <label><input type="radio" name="ft-turno" value="dia" checked><span><strong>Dia</strong><small>08:00 às 20:00</small></span></label>
+      <label><input type="radio" name="ft-turno" value="noite"><span><strong>Noite</strong><small>20:00 às 08:00</small></span></label>
+    </fieldset>
+    <p class="func-dica">O turno vale para os dois plantões: não dá para trocar dia por noite.</p>
+
+    <div class="func-plantoes">
+      <div class="func-plantao">
+        <span class="func-plantao-rotulo">Plantão 1</span>
+        <label for="ft-funcionario1">Funcionário</label>
+        <select id="ft-funcionario1"></select>
+        <label for="ft-data1">Data do plantão</label>
+        <input type="date" id="ft-data1">
+      </div>
+      <span class="func-plantao-troca" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>
+      </span>
+      <div class="func-plantao">
+        <span class="func-plantao-rotulo">Plantão 2</span>
+        <label for="ft-funcionario2">Funcionário</label>
+        <select id="ft-funcionario2"></select>
+        <label for="ft-data2">Data do plantão</label>
+        <input type="date" id="ft-data2">
+      </div>
+    </div>
+
+    <div class="dialogo-func-campos func-troca-resto">
+      <div class="campo-largo">
+        <label for="ft-motivo">Motivo</label>
+        <input id="ft-motivo" placeholder="ex.: consulta médica, compromisso pessoal" maxlength="200" autocomplete="off">
+      </div>
+      <div class="campo-largo">
+        <label>Documento de solicitação (opcional)</label>
+        <div class="campo-foto">
+          <button type="button" class="btn-anexar" data-click="document.getElementById('ft-foto').click()">Anexar foto</button>
+          <input type="file" id="ft-foto" accept="image/*" capture="environment" data-change="prevejaFotoTroca(this)">
+          <span id="previa-foto-troca-vazia" class="sem-foto-txt">Nenhuma foto anexada</span>
+          <div id="previa-foto-troca" class="previa-foto oculto">
+            <img id="previa-foto-troca-img" alt="">
+            <span class="nome-arq" id="previa-foto-troca-nome"></span>
+            <button type="button" class="btn-remover-foto" data-click="removerFotoTroca()">remover</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p id="msg-troca" class="dialogo-func-msg" role="alert" aria-live="polite"></p>
+
+    <footer class="dialogo-func-rodape">
+      <button type="button" class="btn-cancelar" data-click="fecharDialogTroca()">Cancelar</button>
+      <button type="submit" class="btn-salvar" id="btn-salvar-troca">Registrar troca</button>
+    </footer>
+  </form>
+</div>
+
 <!-- Modal Gerenciador de Tipos de Despesa (só o diretor) -->
 <div id="modal-tipos-despesa" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-tipos-despesa">
   <div class="modal-caixa dialogo-tipos">

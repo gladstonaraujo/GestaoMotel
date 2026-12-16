@@ -64,7 +64,7 @@ function protegido(fn, nome){
  'calcularDadosRelatorio','desenharRelatorio','baixarRelatorioResumido','copiarRelatorio',
  'linhaChecklistHTML','atualizarVisibilidadeFotoVistoria','modoVistoriaAtual',
  'abasPadraoPorPapel','abasDoUsuario','podeVerDashboardsUsuario','montarCheckboxesAbas','usarAbasPadrao','desenharDashboardFuncionarioVistoria','copiarCodigoBoleto',
- 'nomeCargo','salvarFuncionario','excluirFuncionario','montarSelectFaltaFuncionario','salvarFalta','excluirFalta','desenharFuncionarios','desenharDashboardFuncionarios',
+ 'nomeCargo','salvarFuncionario','mudarAbaFuncionarios','abrirDialogFalta','fecharDialogFalta','abrirDialogTroca','fecharDialogTroca','teclaDialogFalta','teclaDialogTroca','posicionarIndicadorAbas','abrirDialogFuncionario','editarFuncionario','fecharDialogFuncionario','teclaDialogFuncionario','excluirFuncionario','montarSelectFaltaFuncionario','salvarFalta','excluirFalta','desenharFuncionarios','desenharDashboardFuncionarios','desenharTrocasAtivas',
  'prevejaFotoAtestado','removerFotoAtestado','renderizarFotosPendentesAtestado','atualizarRotuloAtestado',
  'montarSelectsFuncionariosTroca','prevejaFotoTroca','removerFotoTroca','registrarTroca','excluirTroca','desenharTrocas',
  'nomeMotivoVencido','prevejaFotoVencido','removerFotoVencido','salvarProdutoVencido','excluirProdutoVencido',

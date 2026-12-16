@@ -9,39 +9,79 @@ function nomeCargo(c){
     manutencao:'Manutenção', gerente:'Gerente', outro:'Outro'}[c] || c;
 }
 
+let funcionarioEmEdicaoId=null;
+let salvandoFuncionario=false;
+let destaqueNovoFunc=null; // id do registro recém-salvo, para a linha aparecer destacada
+
+function abrirDialogFuncionario(id){
+  const f = id ? AppEstado.dados.funcionarios.find(x=>x.id===id) : null;
+  funcionarioEmEdicaoId = f ? f.id : null;
+  document.getElementById('titulo-modal-funcionario').textContent = f ? 'Editar funcionário' : 'Adicionar funcionário';
+  document.getElementById('btn-salvar-funcionario').textContent = f ? 'Salvar alterações' : 'Adicionar';
+  document.getElementById('ff-nome').value = f ? f.nome : '';
+  document.getElementById('ff-cargo').value = f ? f.cargo : 'recepcao';
+  document.getElementById('ff-telefone').value = f ? (f.telefone||'') : '';
+  document.getElementById('ff-documento').value = f ? (f.documento||'') : '';
+  document.getElementById('ff-nascimento').value = f && f.dataNascimento ? String(f.dataNascimento).slice(0,10) : '';
+  document.getElementById('ff-admissao').value = f && f.dataAdmissao ? String(f.dataAdmissao).slice(0,10) : '';
+  document.getElementById('msg-funcionario').textContent='';
+  const modal=document.getElementById('modal-funcionario');
+  modal.classList.remove('saindo','oculto');
+  document.addEventListener('keydown',teclaDialogFuncionario);
+  // sem foco automático em tela de toque: o teclado virtual cobriria os campos
+  if(window.matchMedia('(pointer:fine)').matches) setTimeout(()=>document.getElementById('ff-nome')?.focus(),50);
+}
+
+function editarFuncionario(id){ abrirDialogFuncionario(id); }
+
+function fecharDialogFuncionario(){
+  const modal=document.getElementById('modal-funcionario');
+  if(!modal || modal.classList.contains('oculto')) return;
+  document.removeEventListener('keydown',teclaDialogFuncionario);
+  modal.classList.add('saindo');
+  setTimeout(()=>modal.classList.add('oculto'),150);
+}
+
+function teclaDialogFuncionario(e){
+  if(e.key==='Escape') fecharDialogFuncionario();
+}
+
 async function salvarFuncionario(){
+  if(salvandoFuncionario) return;
   const nome=document.getElementById('ff-nome').value.trim();
   const cargo=document.getElementById('ff-cargo').value;
   const telefone=document.getElementById('ff-telefone').value.trim();
   const documento=document.getElementById('ff-documento').value.trim();
   const dataAdmissao=document.getElementById('ff-admissao').value;
+  const dataNascimento=document.getElementById('ff-nascimento').value;
   const msg=document.getElementById('msg-funcionario');
+  const botao=document.getElementById('btn-salvar-funcionario');
 
   if(!nome){
-    msg.style.color='var(--saida)';
     msg.textContent='Informe o nome do funcionário.';
+    document.getElementById('ff-nome').focus();
     return;
   }
 
+  const editando=funcionarioEmEdicaoId;
+  const corpo={ nome, cargo, telefone: telefone||null, documento: documento||null, data_admissao: dataAdmissao||null, data_nascimento: dataNascimento||null };
+  salvandoFuncionario=true; botao.disabled=true; msg.textContent='';
   try{
-    await api('/funcionarios', { method:'POST', body: JSON.stringify({
-      unidade_id: unidadeAtual(), nome, cargo, telefone: telefone||null, documento: documento||null,
-      data_admissao: dataAdmissao||null
-    }) });
+    if(editando){
+      const r=await api('/funcionarios/'+encodeURIComponent(editando), { method:'PUT', body: JSON.stringify(corpo) });
+      destaqueNovoFunc=r&&r.id;
+    }else{
+      const r=await api('/funcionarios', { method:'POST', body: JSON.stringify({ ...corpo, unidade_id: unidadeAtual() }) });
+      destaqueNovoFunc=r&&r.id;
+    }
     await recarregarFuncionarios();
   }catch(e){
-    msg.style.color='var(--saida)';
     msg.textContent=e.message;
     return;
+  }finally{
+    salvandoFuncionario=false; botao.disabled=false;
   }
-
-  document.getElementById('ff-nome').value='';
-  document.getElementById('ff-telefone').value='';
-  document.getElementById('ff-documento').value='';
-  document.getElementById('ff-admissao').value='';
-  msg.style.color='var(--entrada)';
-  msg.textContent='Funcionário cadastrado.';
-  setTimeout(()=>{ msg.textContent=''; },4000);
+  fecharDialogFuncionario();
   desenharFuncionarios();
 }
 
@@ -100,49 +140,52 @@ function atualizarRotuloAtestado(){
     : 'Anexar atestado ou comprovante (opcional)';
 }
 
-async function salvarFalta(){
-  const funcionarioId=document.getElementById('ffalta-funcionario').value;
-  const data=document.getElementById('ffalta-data').value || hoje();
-  const motivo=document.getElementById('ffalta-motivo').value.trim();
-  const justificada=document.getElementById('ffalta-justificada').checked;
-  const msg=document.getElementById('msg-falta');
-
-  if(!funcionarioId){
-    msg.style.color='var(--saida)';
-    msg.textContent='Cadastre e escolha um funcionário primeiro.';
-    return;
-  }
-  if(!motivo){
-    msg.style.color='var(--saida)';
-    msg.textContent='Descreva o motivo da falta.';
-    return;
-  }
-  if(justificada && AppEstado.ui.fotosPendentesAtestado.length===0){
-    msg.style.color='var(--saida)';
-    msg.textContent='Anexe o atestado ou comprovante — obrigatório pra marcar como justificada.';
-    return;
-  }
-
-  try{
-    await api('/faltas', { method:'POST', body: JSON.stringify({
-      unidade_id: unidadeAtual(), funcionario_id: funcionarioId, data, motivo, justificada,
-      fotos_url: await Promise.all(AppEstado.ui.fotosPendentesAtestado.map(f=>enviarFoto(f.dataUrl)))
-    }) });
-    await recarregarFaltas();
-  }catch(e){
-    msg.style.color='var(--saida)';
-    msg.textContent=e.message;
-    return;
-  }
-
+function abrirDialogFalta(){
+  montarSelectFaltaFuncionario();
+  document.getElementById('ffalta-data').value=hoje();
   document.getElementById('ffalta-motivo').value='';
   document.getElementById('ffalta-justificada').checked=false;
   AppEstado.ui.fotosPendentesAtestado=[];
   renderizarFotosPendentesAtestado();
   atualizarRotuloAtestado();
-  msg.style.color='var(--entrada)';
-  msg.textContent='Falta registrada.';
-  setTimeout(()=>{ msg.textContent=''; },4000);
+  document.getElementById('msg-falta').textContent='';
+  abrirModalFunc('modal-falta',teclaDialogFalta,'ffalta-motivo');
+}
+function fecharDialogFalta(){ fecharModalFunc('modal-falta',teclaDialogFalta); }
+function teclaDialogFalta(e){ if(e.key==='Escape') fecharDialogFalta(); }
+
+async function salvarFalta(){
+  if(salvandoFuncionario) return;
+  const funcionarioId=document.getElementById('ffalta-funcionario').value;
+  const data=document.getElementById('ffalta-data').value || hoje();
+  const motivo=document.getElementById('ffalta-motivo').value.trim();
+  const justificada=document.getElementById('ffalta-justificada').checked;
+  const msg=document.getElementById('msg-falta');
+  const botao=document.getElementById('btn-salvar-falta');
+
+  if(!funcionarioId){ msg.textContent='Cadastre e escolha um funcionário primeiro.'; return; }
+  if(!motivo){ msg.textContent='Descreva o motivo da falta.'; document.getElementById('ffalta-motivo').focus(); return; }
+  if(justificada && AppEstado.ui.fotosPendentesAtestado.length===0){
+    msg.textContent='Anexe o atestado ou comprovante: é obrigatório para falta justificada.';
+    return;
+  }
+
+  salvandoFuncionario=true; botao.disabled=true; msg.textContent='';
+  try{
+    const criada = await api('/faltas', { method:'POST', body: JSON.stringify({
+      unidade_id: unidadeAtual(), funcionario_id: funcionarioId, data, motivo, justificada,
+      fotos_url: await Promise.all(AppEstado.ui.fotosPendentesAtestado.map(f=>enviarFoto(f.dataUrl)))
+    }) });
+    destaqueNovoFunc = criada && criada.id;
+    await recarregarFaltas();
+  }catch(e){
+    msg.textContent=e.message;
+    return;
+  }finally{
+    salvandoFuncionario=false; botao.disabled=false;
+  }
+  AppEstado.ui.fotosPendentesAtestado=[];
+  fecharDialogFalta();
   desenharFuncionarios();
 }
 
@@ -162,55 +205,166 @@ async function excluirFalta(i){
   desenharFuncionarios();
 }
 
+/* ---------- helpers visuais da tela ---------- */
+const MESES_CURTOS=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const ICONES_FUNC={
+  editar:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',
+  excluir:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  equipe:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.6a3.5 3.5 0 010 6.8M21.5 20a6.5 6.5 0 00-4-6"/>',
+  falta:'<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 14.5l5 3.5M14.5 14.5l-5 3.5"/>',
+  troca:'<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>'
+};
+function svgFunc(nome){ return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES_FUNC[nome]}</svg>`; }
+function botaoAcaoFunc(acao,id,rotulo,icone,perigo){
+  return `<button type="button" class="func-acao${perigo?' perigo':''}" data-click="${acao}('${escArg(id)}')" title="${rotulo}" aria-label="${rotulo}">${svgFunc(icone)}</button>`;
+}
+function iniciaisNome(nome){
+  const p=String(nome||'?').trim().split(/\s+/).filter(Boolean);
+  return ((p[0]||'?')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase();
+}
+function tomAvatar(nome){
+  let h=0; for(const c of String(nome)) h=(h*31+c.charCodeAt(0))%5;
+  return h;
+}
+function semAcentos(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
+function blocoData(iso){
+  const [a,m,d]=String(iso).slice(0,10).split('-');
+  return `<span class="func-data"><strong class="num">${d}</strong><small>${MESES_CURTOS[Number(m)-1]||''}</small></span>`;
+}
+function estadoVazioFunc({icone,titulo,texto,acao,rotuloAcao}){
+  return `<div class="func-vazio">
+    <span class="func-vazio-icone">${svgFunc(icone)}</span>
+    <h4>${titulo}</h4><p>${texto}</p>
+    ${acao?`<button type="button" class="btn-salvar" data-click="${acao}">${rotuloAcao}</button>`:''}
+  </div>`;
+}
+const podeGerirEquipe = () => !!usuario && (usuario.papel==='admin' || usuario.papel==='gerente');
+
+/* ---------- modal genérico (abrir/fechar com saída animada) ---------- */
+function abrirModalFunc(id,teclaFn,focoId){
+  const modal=document.getElementById(id);
+  modal.classList.remove('saindo','oculto');
+  document.addEventListener('keydown',teclaFn);
+  // sem foco automático em tela de toque: o teclado virtual cobriria os campos
+  if(focoId && window.matchMedia('(pointer:fine)').matches) setTimeout(()=>document.getElementById(focoId)?.focus(),50);
+}
+function fecharModalFunc(id,teclaFn){
+  const modal=document.getElementById(id);
+  if(!modal || modal.classList.contains('oculto')) return;
+  document.removeEventListener('keydown',teclaFn);
+  modal.classList.add('saindo');
+  setTimeout(()=>modal.classList.add('oculto'),150);
+}
+
+/* ---------- abas ---------- */
+let abaFuncionarios='equipe';
+const ABAS_FUNC=['equipe','faltas','trocas'];
+
+function posicionarIndicadorAbas(){
+  const barra=document.getElementById('abas-funcionarios');
+  const ind=document.getElementById('ind-abas-funcionarios');
+  const ativa=document.getElementById('aba-func-'+abaFuncionarios);
+  if(!barra || !ind || !ativa || !ativa.offsetWidth) return;
+  ind.style.setProperty('--x',ativa.offsetLeft+'px');
+  ind.style.setProperty('--w',ativa.offsetWidth+'px');
+  // a primeira posição não anima: o indicador não deve "voar" desde o zero
+  requestAnimationFrame(()=>ind.classList.add('pronto'));
+}
+
+function mudarAbaFuncionarios(nome,foco){
+  if(!ABAS_FUNC.includes(nome)) return;
+  abaFuncionarios=nome;
+  ABAS_FUNC.forEach(n=>{
+    const aba=document.getElementById('aba-func-'+n);
+    const ativa=n===nome;
+    aba.setAttribute('aria-selected',ativa);
+    aba.tabIndex=ativa?0:-1;
+    document.getElementById('painel-func-'+n).classList.toggle('oculto',!ativa);
+    if(ativa && foco) aba.focus();
+  });
+  posicionarIndicadorAbas();
+}
+
+if(!window.__abasFuncionariosPreparadas){
+  window.__abasFuncionariosPreparadas=true;
+  // setas, Home e End navegam entre as abas (padrão WAI-ARIA)
+  document.addEventListener('keydown',e=>{
+    if(!e.target.closest?.('#abas-funcionarios')) return;
+    const i=ABAS_FUNC.indexOf(abaFuncionarios);
+    const destino={ArrowRight:(i+1)%ABAS_FUNC.length,ArrowLeft:(i+ABAS_FUNC.length-1)%ABAS_FUNC.length,Home:0,End:ABAS_FUNC.length-1}[e.key];
+    if(destino===undefined) return;
+    e.preventDefault();
+    mudarAbaFuncionarios(ABAS_FUNC[destino],true);
+  });
+  if(typeof ResizeObserver!=='undefined'){
+    const alvo=()=>document.getElementById('abas-funcionarios');
+    const espera=setInterval(()=>{ const b=alvo(); if(b){ clearInterval(espera); new ResizeObserver(posicionarIndicadorAbas).observe(b); } },300);
+  }
+}
+
+/* ---------- métricas ---------- */
+/* Trocas de plantão em andamento (o plantão da troca é o de agora) ou próximas (até 3 dias) */
+function desenharTrocasAtivas(){
+  const caixa=document.getElementById('func-trocas-ativas');
+  if(!caixa) return;
+  const un=unidadeAtual();
+  const plantao=dataDoPlantao(), turno=turnoAtual();
+  const limite=deslocarData(plantao,3);
+  const nomeFunc=id=>{ const f=AppEstado.dados.funcionarios.find(x=>x.id===id); return f?f.nome:'(removido)'; };
+  const rotuloDia=d=>d===hoje()?'hoje':d===deslocarData(hoje(),1)?'amanhã':dataBr(d);
+
+  const itens=[];
+  AppEstado.dados.trocas.filter(t=>t.unidade===un).forEach(t=>{
+    // a troca vale nas duas datas, sempre no mesmo turno
+    const datas=[t.data1,t.data2].map(d=>String(d).slice(0,10));
+    const agora=datas.includes(plantao) && t.turno===turno;
+    const futuras=datas.filter(d=>d>plantao || (d===plantao && turno==='dia' && t.turno==='noite')).filter(d=>d<=limite).sort();
+    if(agora) itens.push({agora:true,ordem:plantao,t,dia:plantao});
+    else if(futuras.length) itens.push({agora:false,ordem:futuras[0],t,dia:futuras[0]});
+  });
+  itens.sort((a,b)=> a.agora!==b.agora ? (a.agora?-1:1) : (a.ordem<b.ordem?-1:1));
+
+  caixa.classList.toggle('oculto',!itens.length);
+  if(!itens.length){ caixa.innerHTML=''; return; }
+  const mostrados=itens.slice(0,3);
+  caixa.innerHTML = mostrados.map(({agora,t,dia})=>`
+    <div class="func-troca-ativa${agora?' agora':''}">
+      <span class="func-troca-estado">${agora?'<i class="func-ponto" aria-hidden="true"></i>Em andamento':'Próxima'}</span>
+      <span class="func-troca-texto"><strong>${esc(nomeFunc(t.funcionario1Id))} ⇄ ${esc(nomeFunc(t.funcionario2Id))}</strong>
+        <small>plantão da ${t.turno==='dia'?'dia (08h–20h)':'noite (20h–08h)'} · ${rotuloDia(dia)}</small></span>
+      <button type="button" class="func-atencao-acao neutro" data-click="mudarAbaFuncionarios('trocas')">Ver</button>
+    </div>`).join('') + (itens.length>3?`<p class="func-troca-mais">+${itens.length-3} ${itens.length-3===1?'outra troca próxima':'outras trocas próximas'}</p>`:'');
+}
+
 function desenharDashboardFuncionarios(){
-  const painel=document.getElementById('grade-stats-funcionarios');
-  if(!painel || !usuario) return;
+  const aviso=document.getElementById('func-atencao');
+  if(!aviso || !usuario) return;
   const podeVer = podeVerDashboardsUsuario(usuario);
-  const secao=painel.closest('.painel');
-  if(secao) secao.classList.toggle('oculto', !podeVer);
-  if(!podeVer) return;
+  document.getElementById('lateral-faltas')?.classList.toggle('oculto', !podeVer);
+  const faixa=document.getElementById('func-faixa');
+  faixa?.classList.toggle('oculto', !podeVer);
+  if(!podeVer){ aviso.classList.add('oculto'); return; }
 
   const un=unidadeAtual();
   const desde=diaMenos(29);
-  const equipe=AppEstado.dados.funcionarios.filter(f=>f.unidade===un);
   const faltasPeriodo=AppEstado.dados.faltas.filter(f=>f.unidade===un && f.data>=desde);
-  const justificadas=faltasPeriodo.filter(f=>f.justificada).length;
-  const naoJustificadas=faltasPeriodo.length-justificadas;
+  const naoJustificadas=faltasPeriodo.filter(f=>!f.justificada).length;
+  const equipeN=AppEstado.dados.funcionarios.filter(f=>f.unidade===un).length;
   const trocasPeriodo=AppEstado.dados.trocas.filter(t=>t.unidade===un && t.registradoEm>=desde);
+  const noite=trocasPeriodo.filter(t=>t.turno==='noite').length;
+  const celula=(n,rot,apoio)=>`<div class="func-faixa-item"><strong class="num">${n}</strong><span>${rot}${apoio?` <small>${apoio}</small>`:''}</span></div>`;
+  if(faixa) faixa.innerHTML =
+    celula(equipeN, equipeN===1?'ativo':'ativos','') +
+    celula(faltasPeriodo.length, faltasPeriodo.length===1?'falta':'faltas', naoJustificadas?`<span class="func-alerta">${naoJustificadas} sem justificativa</span>`:'') +
+    celula(trocasPeriodo.length, trocasPeriodo.length===1?'troca':'trocas', trocasPeriodo.length?`${trocasPeriodo.length-noite} dia · ${noite} noite`:'') +
+    '<span class="func-faixa-periodo">últimos 30 dias</span>';
 
-  document.getElementById('sub-dashboard-funcionarios').textContent = `${nomeUnidade(un)} · últimos 30 dias`;
-
-  painel.innerHTML = [
-    cartaoKpi({
-      rotulo:'Funcionários cadastrados',
-      valor:String(equipe.length),
-      destaque:true,
-      apoio:`equipe ativa em ${nomeUnidade(un)}`
-    }),
-    cartaoKpi({
-      rotulo:'Faltas no período',
-      valor:String(faltasPeriodo.length),
-      classeValor:faltasPeriodo.length ? 'negativo' : 'positivo',
-      apoio:`${justificadas} justificada(s) · ${naoJustificadas} sem justificativa`
-    }),
-    cartaoKpi({
-      rotulo:'Faltas justificadas',
-      valor:String(justificadas),
-      classeValor:'positivo',
-      apoio:faltasPeriodo.length ? `${Math.round((justificadas / faltasPeriodo.length) * 100)}% do total de faltas` : 'nenhuma ocorrência'
-    }),
-    cartaoKpi({
-      rotulo:'Não justificadas',
-      valor:String(naoJustificadas),
-      classeValor:naoJustificadas > 0 ? 'negativo' : 'positivo',
-      apoio:naoJustificadas > 0 ? 'requer atenção da gerência' : 'sem faltas pendentes'
-    }),
-    cartaoKpi({
-      rotulo:'Trocas de plantão',
-      valor:String(trocasPeriodo.length),
-      apoio:'turnos alternados no período'
-    })
-  ].join('');
+  // só aparece quando há algo a resolver; sem pendência, a tela fica limpa
+  aviso.classList.toggle('oculto', !naoJustificadas);
+  aviso.innerHTML = naoJustificadas ? `
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.01"/><path d="M10.3 3.9L2.4 17.5A2 2 0 004.1 20.5h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+    <span><strong>${naoJustificadas} ${naoJustificadas===1?'falta sem justificativa':'faltas sem justificativa'}</strong> nos últimos 30 dias em ${esc(nomeUnidade(un))}.</span>
+    <button type="button" class="func-atencao-acao" data-click="mudarAbaFuncionarios('faltas')">Ver faltas</button>` : '';
 
   const contagemPorPessoa={};
   faltasPeriodo.forEach(f=>{
@@ -218,60 +372,85 @@ function desenharDashboardFuncionarios(){
     const nome=func?func.nome:'(removido)';
     contagemPorPessoa[nome]=(contagemPorPessoa[nome]||0)+1;
   });
-  const rankingFaltas=Object.entries(contagemPorPessoa).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  const maiorFalta=rankingFaltas.length ? rankingFaltas[0][1] : 1;
-  document.getElementById('ranking-faltas-funcionarios').innerHTML = rankingFaltas.length
-    ? barras(rankingFaltas.map(([nome,valor])=>({nome,valor})), maiorFalta, 's', false)
-    : '<div class="vazio">Nenhuma falta no período.</div>';
-
-  const contagemPorTurno={dia:0, noite:0};
-  trocasPeriodo.forEach(t=> contagemPorTurno[t.turno]=(contagemPorTurno[t.turno]||0)+1);
-  document.getElementById('tab-resumo-trocas-funcionarios').innerHTML = `
-    <tr><td>Trocas de turno Dia</td><td class="n num">${contagemPorTurno.dia}</td></tr>
-    <tr><td>Trocas de turno Noite</td><td class="n num">${contagemPorTurno.noite}</td></tr>
-    <tr><td class="neutro-forte">Total</td><td class="n neutro-forte num">${trocasPeriodo.length}</td></tr>
-  `;
+  const ranking=Object.entries(contagemPorPessoa).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  document.getElementById('ranking-faltas-funcionarios').innerHTML = ranking.length
+    ? barras(ranking.map(([nome,valor])=>({nome,valor})), ranking[0][1], 's', true)
+    : '<p class="func-lateral-vazio">Nenhuma falta no período.</p>';
 }
 
+function contagemAba(id,n){
+  const el=document.getElementById('n-func-'+id);
+  if(el) el.textContent = n ? n : '';
+}
+
+/* ---------- equipe e faltas ---------- */
 function desenharFuncionarios(){
+  desenharTrocasAtivas();
   desenharDashboardFuncionarios();
   const un=unidadeAtual();
-  document.getElementById('titulo-funcionarios').textContent='Equipe de '+nomeUnidade(un);
+  document.getElementById('eyebrow-funcionarios').textContent='Pessoas · '+nomeUnidade(un);
   montarSelectFaltaFuncionario();
 
+  const gerir=podeGerirEquipe();
   const desde=diaMenos(29);
-  const equipe=AppEstado.dados.funcionarios.filter(f=>f.unidade===un);
-  document.getElementById('tab-funcionarios').innerHTML = equipe.length ? equipe.map(f=>{
-    const qtdFaltas=AppEstado.dados.faltas.filter(fa=>fa.funcionarioId===f.id && fa.data>=desde).length;
-    return `<tr>
-      <td>${esc(f.nome)}</td>
-      <td>${nomeCargo(f.cargo)}</td>
-      <td>${esc(f.telefone||'—')}</td>
-      <td>${f.dataAdmissao?dataBr(f.dataAdmissao):'—'}</td>
-      <td class="n ${qtdFaltas>0?'vermelho':''} num">${qtdFaltas}</td>
-      <td class="n"><button class="btn-mini" data-click="excluirFuncionario('${escArg(f.id)}')">Excluir</button></td>
-    </tr>`;
-  }).join('') : '<tr><td colspan="6" class="vazio">Nenhum funcionário cadastrado para esta unidade.</td></tr>';
+  const equipeTotal=AppEstado.dados.funcionarios.filter(f=>f.unidade===un);
+  const termo=semAcentos(document.getElementById('busca-equipe')?.value||'').trim();
+  const equipe=termo ? equipeTotal.filter(f=>semAcentos(f.nome+' '+nomeCargo(f.cargo)).includes(termo)) : equipeTotal;
+  const faltasUnidade=AppEstado.dados.faltas.filter(fa=>fa.unidade===un);
+  const trocasUnidade=AppEstado.dados.trocas.filter(t=>t.unidade===un);
 
-  const faltasUnidade = AppEstado.dados.faltas
-    .map((fa,i)=>({...fa, indiceReal:i}))
-    .filter(fa=>fa.unidade===un)
-    .sort((a,b)=> a.data<b.data?1:-1);
-  document.getElementById('tab-faltas').innerHTML = faltasUnidade.length ? faltasUnidade.map(fa=>{
-    const f=AppEstado.dados.funcionarios.find(x=>x.id===fa.funcionarioId);
-    const selo = fa.justificada
-      ? '<span class="selo-status pago">Justificada</span>'
-      : '<span class="selo-status atrasado">Não justificada</span>';
-    const legenda=`Atestado · ${f?f.nome:''} · ${dataBr(fa.data)}`;
-    return `<tr>
-      <td>${dataBr(fa.data)}</td>
-      <td>${esc(f?f.nome:'(removido)')}</td>
-      <td>${esc(fa.motivo)}</td>
-      <td>${fa.fotos && fa.fotos.length ? fa.fotos.map(f=>`<img class="miniatura-tab espaco-miniatura" src="${esc(f)}" alt="Atestado" data-click="abrirLightbox('${escArg(f)}','${escArg(legenda)}')">`).join('') : '<span class="tracinho">—</span>'}</td>
-      <td class="n">${selo}</td>
-      <td class="n"><button class="btn-mini" data-click="excluirFalta(${fa.indiceReal})">Excluir</button></td>
-    </tr>`;
-  }).join('') : '<tr><td colspan="6" class="vazio">Nenhuma falta registrada nesta unidade.</td></tr>';
+  contagemAba('equipe',equipeTotal.length);
+  contagemAba('faltas',faltasUnidade.filter(f=>f.data>=desde).length);
+  contagemAba('trocas',trocasUnidade.length);
+  document.querySelectorAll('#painel-func-equipe .btn-salvar').forEach(b=>b.classList.toggle('oculto',!gerir));
+  document.querySelector('#painel-func-equipe .func-busca').classList.toggle('oculto',equipeTotal.length===0);
+
+  const lista=document.getElementById('tab-funcionarios');
+  if(!equipeTotal.length){
+    lista.innerHTML=estadoVazioFunc({icone:'equipe',titulo:'Comece cadastrando a equipe',
+      texto:'Faltas e trocas de plantão precisam de funcionários cadastrados. Adicione o primeiro para liberar as outras abas.',
+      acao:gerir?'abrirDialogFuncionario()':'',rotuloAcao:'Adicionar funcionário'});
+  }else if(!equipe.length){
+    lista.innerHTML=estadoVazioFunc({icone:'equipe',titulo:'Nenhum resultado',texto:'Ninguém corresponde a essa busca. Tente outro nome ou cargo.'});
+  }else{
+    lista.innerHTML = `<div class="func-linha func-cab" aria-hidden="true"><span></span><span>Nome</span><span>Telefone</span><span>Admissão</span><span class="n">Faltas · 30 dias</span><span></span></div>`
+    + equipe.map(f=>{
+      const qtd=faltasUnidade.filter(fa=>fa.funcionarioId===f.id && fa.data>=desde).length;
+      const tom=tomAvatar(f.nome); // número de 0 a 4, nunca texto livre
+      return `<div class="func-linha${f.id===destaqueNovoFunc?' novo':''}">
+        <span class="func-avatar tom-${tom}" aria-hidden="true">${esc(iniciaisNome(f.nome))}</span>
+        <span class="func-id"><strong>${esc(f.nome)}</strong><small>${esc(nomeCargo(f.cargo))}</small></span>
+        <span class="func-tel">${esc(f.telefone||'—')}</span>
+        <span class="func-adm">${f.dataAdmissao?dataBr(f.dataAdmissao):'—'}</span>
+        <span class="n func-faltas-n"><span class="func-pilula${qtd?' alerta':''} num">${qtd}</span></span>
+        <span class="func-acoes">${gerir?botaoAcaoFunc('editarFuncionario',f.id,'Editar','editar')+botaoAcaoFunc('excluirFuncionario',f.id,'Excluir','excluir',true):''}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // faltas
+  const semEquipe=equipeTotal.length===0;
+  document.getElementById('btn-nova-falta').classList.toggle('oculto',semEquipe);
+  const faltas=AppEstado.dados.faltas.map((fa,i)=>({...fa,indiceReal:i}))
+    .filter(fa=>fa.unidade===un).sort((a,b)=>a.data<b.data?1:-1);
+  document.getElementById('tab-faltas').innerHTML = semEquipe
+    ? estadoVazioFunc({icone:'falta',titulo:'Cadastre a equipe primeiro',texto:'Para registrar uma falta é preciso ter o funcionário cadastrado.',acao:"mudarAbaFuncionarios('equipe')",rotuloAcao:'Ir para a equipe'})
+    : faltas.length ? faltas.map(fa=>{
+      const f=AppEstado.dados.funcionarios.find(x=>x.id===fa.funcionarioId);
+      const legenda=`Atestado · ${f?f.nome:''} · ${dataBr(fa.data)}`;
+      const fotos=(fa.fotos||[]).map(u=>`<img class="miniatura-tab" src="${esc(u)}" alt="Atestado" data-click="abrirLightbox('${escArg(u)}','${escArg(legenda)}')">`).join('');
+      return `<div class="func-linha func-linha-evento${fa.id===destaqueNovoFunc?' novo':''}">
+        ${blocoData(fa.data)}
+        <span class="func-id"><strong>${esc(f?f.nome:'(removido)')}</strong><small>${esc(fa.motivo)}</small></span>
+        <span class="func-fotos-linha">${fotos}</span>
+        <span class="selo-status ${fa.justificada?'pago':'atrasado'}">${fa.justificada?'Justificada':'Sem justificativa'}</span>
+        <span class="func-acoes"><button type="button" class="func-acao perigo" data-click="excluirFalta(${fa.indiceReal})" title="Excluir" aria-label="Excluir falta">${svgFunc('excluir')}</button></span>
+      </div>`;
+    }).join('')
+    : estadoVazioFunc({icone:'falta',titulo:'Nenhuma falta registrada',texto:'Quando alguém faltar, registre aqui para acompanhar o histórico.',acao:'abrirDialogFalta()',rotuloAcao:'Registrar falta'});
+
+  destaqueNovoFunc=null;
+  posicionarIndicadorAbas();
 }
 
 /* =========== TROCA DE PLANTÃO =========== */
@@ -314,64 +493,57 @@ function removerFotoTroca(){
   document.getElementById('previa-foto-troca-vazia').classList.remove('oculto');
 }
 
-async function registrarTroca(){
-  const msg=document.getElementById('msg-troca');
-  const podeLancar = usuario.papel==='admin' || usuario.papel==='gerente';
-  if(!podeLancar){
-    msg.style.color='var(--saida)';
-    msg.textContent='Só gerente e diretor podem lançar troca de plantão.';
-    return;
-  }
+function abrirDialogTroca(){
+  if(!podeGerirEquipe()) return;
+  montarSelectsFuncionariosTroca();
+  const s2=document.getElementById('ft-funcionario2');
+  if(s2.options.length>1) s2.selectedIndex=1; // já sugere duas pessoas diferentes
+  document.querySelector('input[name="ft-turno"][value="dia"]').checked=true;
+  document.getElementById('ft-data1').value='';
+  document.getElementById('ft-data2').value='';
+  document.getElementById('ft-motivo').value='';
+  removerFotoTroca();
+  document.getElementById('msg-troca').textContent='';
+  abrirModalFunc('modal-troca',teclaDialogTroca,'ft-funcionario1');
+}
+function fecharDialogTroca(){ fecharModalFunc('modal-troca',teclaDialogTroca); }
+function teclaDialogTroca(e){ if(e.key==='Escape') fecharDialogTroca(); }
 
-  const turno=document.getElementById('ft-turno').value;
+async function registrarTroca(){
+  if(salvandoFuncionario) return;
+  const msg=document.getElementById('msg-troca');
+  const botao=document.getElementById('btn-salvar-troca');
+  if(!podeGerirEquipe()){ msg.textContent='Só gerente e diretor podem lançar troca de plantão.'; return; }
+
+  const turno=document.querySelector('input[name="ft-turno"]:checked').value;
   const funcionario1Id=document.getElementById('ft-funcionario1').value;
   const data1=document.getElementById('ft-data1').value;
   const funcionario2Id=document.getElementById('ft-funcionario2').value;
   const data2=document.getElementById('ft-data2').value;
   const motivo=document.getElementById('ft-motivo').value.trim();
 
-  if(!funcionario1Id || !funcionario2Id){
-    msg.style.color='var(--saida)';
-    msg.textContent='Escolha os dois funcionários envolvidos na troca.';
-    return;
-  }
-  if(funcionario1Id===funcionario2Id){
-    msg.style.color='var(--saida)';
-    msg.textContent='Escolha dois funcionários diferentes.';
-    return;
-  }
-  if(!data1 || !data2){
-    msg.style.color='var(--saida)';
-    msg.textContent='Preencha a data do plantão dos dois funcionários.';
-    return;
-  }
-  if(!motivo){
-    msg.style.color='var(--saida)';
-    msg.textContent='Descreva o motivo — obrigatório pra lançar a troca.';
-    return;
-  }
+  if(!funcionario1Id || !funcionario2Id){ msg.textContent='Escolha os dois funcionários envolvidos na troca.'; return; }
+  if(funcionario1Id===funcionario2Id){ msg.textContent='Escolha dois funcionários diferentes.'; return; }
+  if(!data1 || !data2){ msg.textContent='Preencha a data do plantão dos dois funcionários.'; return; }
+  if(!motivo){ msg.textContent='Descreva o motivo: é obrigatório para lançar a troca.'; document.getElementById('ft-motivo').focus(); return; }
 
+  salvandoFuncionario=true; botao.disabled=true; msg.textContent='';
   try{
     const fotoUrl = fotoPendenteTroca ? await enviarFoto(fotoPendenteTroca.dataUrl) : null;
-    await api('/trocas', { method:'POST', body: JSON.stringify({
+    const criada = await api('/trocas', { method:'POST', body: JSON.stringify({
       unidade_id: unidadeAtual(), turno, funcionario1_id: funcionario1Id, data1,
-      funcionario2_id: funcionario2Id, data2, motivo,
-      foto_url: fotoUrl
+      funcionario2_id: funcionario2Id, data2, motivo, foto_url: fotoUrl
     }) });
+    destaqueNovoFunc = criada && criada.id;
     await recarregarTrocas();
   }catch(e){
-    msg.style.color='var(--saida)';
     msg.textContent=e.message;
     return;
+  }finally{
+    salvandoFuncionario=false; botao.disabled=false;
   }
-
-  document.getElementById('ft-data1').value='';
-  document.getElementById('ft-data2').value='';
-  document.getElementById('ft-motivo').value='';
-  removerFotoTroca();
-  msg.style.color='var(--entrada)';
-  msg.textContent='Troca registrada — só é permitido dia por dia ou noite por noite, e assim foi lançada.';
-  setTimeout(()=>{ msg.textContent=''; },5500);
+  fecharDialogTroca();
+  desenharFuncionarios();
   desenharTrocas();
 }
 
@@ -395,24 +567,35 @@ function desenharTrocas(){
   montarSelectsFuncionariosTroca();
   const un=unidadeAtual();
   const nomeFunc = id => { const f=AppEstado.dados.funcionarios.find(x=>x.id===id); return f?f.nome:'(removido)'; };
+  const gerir=podeGerirEquipe();
+  const equipe=AppEstado.dados.funcionarios.filter(f=>f.unidade===un);
+
+  document.getElementById('btn-nova-troca').classList.toggle('oculto',!gerir || equipe.length<2);
+  document.getElementById('txt-trocas').textContent = gerir
+    ? 'Troca entre dois funcionários, dia por dia ou noite por noite.'
+    : 'Só gerente e diretor registram trocas de plantão. Aqui você acompanha o histórico.';
 
   const lista=AppEstado.dados.trocas.filter(t=>t.unidade===un)
     .slice().sort((a,b)=> a.registradoEm<b.registradoEm?1:-1);
 
-  document.getElementById('tab-trocas').innerHTML = lista.length ? lista.map(t=>{
-    const legenda=`Troca · ${nomeFunc(t.funcionario1Id)} x ${nomeFunc(t.funcionario2Id)}`;
-    return `<tr>
-      <td><span class="selo ${t.turno}">${t.turno==='dia'?'Dia':'Noite'}</span></td>
-      <td>${esc(nomeFunc(t.funcionario1Id))}</td>
-      <td>${dataBr(t.data1)}</td>
-      <td>${esc(nomeFunc(t.funcionario2Id))}</td>
-      <td>${dataBr(t.data2)}</td>
-      <td>${esc(t.motivo)}</td>
-      <td>${t.foto?`<img class="miniatura-tab" src="${esc(t.foto)}" alt="Documento" data-click="abrirLightbox('${escArg(t.foto)}','${escArg(legenda)}')">`:'<span class="tracinho">—</span>'}</td>
-      <td>${esc(t.criadoPor)}</td>
-      <td class="n"><button class="btn-mini" data-click="excluirTroca('${escArg(t.id)}')">Excluir</button></td>
-    </tr>`;
-  }).join('') : '<tr><td colspan="9" class="vazio">Nenhuma troca registrada nesta unidade.</td></tr>';
+  document.getElementById('tab-trocas').innerHTML = equipe.length<2
+    ? estadoVazioFunc({icone:'troca',titulo:'Uma troca precisa de duas pessoas',texto:'Cadastre pelo menos dois funcionários nesta unidade para registrar trocas de plantão.',acao:"mudarAbaFuncionarios('equipe')",rotuloAcao:'Ir para a equipe'})
+    : lista.length ? lista.map(t=>{
+      const legenda=`Troca · ${nomeFunc(t.funcionario1Id)} x ${nomeFunc(t.funcionario2Id)}`;
+      return `<div class="func-linha func-linha-troca${t.id===destaqueNovoFunc?' novo':''}">
+        <span class="selo ${t.turno}">${t.turno==='dia'?'Dia':'Noite'}</span>
+        <span class="func-id func-par">
+          <strong>${esc(nomeFunc(t.funcionario1Id))} <span class="func-seta" aria-label="troca com">⇄</span> ${esc(nomeFunc(t.funcionario2Id))}</strong>
+          <small>${dataBr(t.data1)} · ${dataBr(t.data2)} — ${esc(t.motivo)}</small>
+        </span>
+        <span class="func-fotos-linha">${t.foto?`<img class="miniatura-tab" src="${esc(t.foto)}" alt="Documento" data-click="abrirLightbox('${escArg(t.foto)}','${escArg(legenda)}')">`:''}</span>
+        <span class="func-tel">por ${esc(t.criadoPor||'—')}</span>
+        <span class="func-acoes">${gerir?botaoAcaoFunc('excluirTroca',t.id,'Excluir','excluir',true):''}</span>
+      </div>`;
+    }).join('')
+    : estadoVazioFunc({icone:'troca',titulo:'Nenhuma troca registrada',texto:'As trocas de plantão lançadas nesta unidade aparecem aqui.',acao:gerir?'abrirDialogTroca()':'',rotuloAcao:'Registrar troca'});
+
+  destaqueNovoFunc=null;
 }
 
 /* =========== PRODUTOS VENCIDOS =========== */

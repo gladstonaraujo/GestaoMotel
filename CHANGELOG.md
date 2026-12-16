@@ -13,6 +13,17 @@ quando a opção "Registrar a publicação no CHANGELOG" está marcada).
 
 ## [Não publicado]
 
+### Adicionado
+- **Funcionários, nova organização:** a tela virou três abas (**Equipe**, **Faltas**, **Trocas de plantão**) com contagem em cada uma, métricas resumidas no topo e busca na equipe. Registrar falta e registrar troca agora abrem dialogs, como adicionar/editar funcionário. Estados vazios explicam o próximo passo (faltas e trocas pedem equipe cadastrada; troca pede ao menos duas pessoas) e quem não é gerente/diretor não vê os botões que não pode usar.
+- **Funcionários:** campo opcional **Data de nascimento** no dialog.
+- **Funcionários:** dá para **editar** nome, cargo, telefone, CPF e admissão (nova rota `PUT /funcionarios/:id`).
+  Adicionar e editar agora acontecem no mesmo dialog, aberto pelo botão **Adicionar funcionário** ou por **Editar** na linha.
+- `backend/seed-teste.js`: cria funcionários, faltas e trocas de plantão fictícios para testes em
+  desenvolvimento (`node seed-teste.js`; `--limpar` remove só o que ele criou). Recusa rodar em produção. Também cria, a cada execução, uma troca de plantão em andamento e uma próxima para o turno atual.
+
+### Banco de dados
+- `database/migracoes/2026-12-16-funcionarios-nascimento.sql`: coluna `data_nascimento` em `funcionarios`.
+
 ## 2026-12-05
 
 ### Alterado

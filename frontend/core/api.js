@@ -332,6 +332,7 @@ function funcionarioApiParaLocal(row){
     telefone: row.telefone,
     documento: row.documento,
     dataAdmissao: row.data_admissao,
+    dataNascimento: row.data_nascimento,
     criadoPor: row.criado_por,
   };
 }
