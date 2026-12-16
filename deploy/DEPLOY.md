@@ -123,16 +123,9 @@ valendo e basta rodar `git push` depois.
 Na primeira conexão o painel guarda a impressão digital do servidor em
 `deploy/painel/.hosts-conhecidos.json`; se ela mudar, ele se recusa a conectar.
 
-### Pelo terminal
+### O que o `atualizar.sh` faz no servidor
 
-Do seu computador (Windows, PowerShell 7), na raiz do projeto, com tudo commitado:
-
-```powershell
-.\deploy\atualizar-servidor.ps1
-```
-
-Ele roda os testes e o build, monta um pacote, envia por `scp` e roda
-`deploy/atualizar.sh` no servidor, que:
+O painel envia o pacote e roda `deploy/atualizar.sh` no servidor, que:
 
 1. Faz backup do banco em `deploy/backups/gestao_motel_antes-atualizacao_*.backup`
 2. Aplica as migrações de `database/migracoes/` que ainda não rodaram
@@ -144,14 +137,9 @@ Ele roda os testes e o build, monta um pacote, envia por `scp` e roda
 5. Roda `npm install --omit=dev` se o `package-lock.json` mudou
 6. Reinicia o serviço e confere `/api/saude`; se não responder, volta os
    arquivos da versão anterior sozinho (as migrações não são desfeitas)
+7. Confere o backup diário (cron), como descrito acima
 
-Opções: `-Servidor` (padrão `anderson@38.246.78.129`), `-Porta` (4123),
-`-Pasta` (`/home/anderson/GestaoMotel`), `-PularTestes`, `-PermitirAlteracoes`
-(publica com alterações sem commit) e `-Sim` (não pede confirmação).
-Se o PowerShell bloquear o script: `pwsh -ExecutionPolicy Bypass -File deploy\atualizar-servidor.ps1`.
-
-Com chave SSH para o usuário do servidor, só a senha do `sudo` (para
-reiniciar o serviço) é pedida. Sem chave, a senha do SSH é pedida duas vezes.
+O arquivo `deploy/atualizar-servidor.ps1` é só um atalho que abre o painel.
 
 **Migrações novas** vão em `database/migracoes/AAAA-MM-DD-descricao.sql`
 (rodam em ordem de nome) e devem poder rodar mais de uma vez

@@ -141,11 +141,12 @@ details.extra .campo{margin:10px 0 0}
 .etapas{list-style:none;margin:0;padding:0;display:grid}
 .etapa{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:start;padding:10px 0;position:relative}
 .etapa:not(:last-child)::after{content:"";position:absolute;left:13px;top:36px;bottom:-6px;width:2px;background:var(--line)}
-.etapa.ok:not(:last-child)::after{background:var(--entrada)}
+.etapa.ok:not(:last-child)::after,.etapa.aviso:not(:last-child)::after{background:var(--entrada)}
 .etapa .marca{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line-forte);background:var(--card);color:var(--slate);font-size:12px;font-weight:700;position:relative;z-index:1}
 .etapa.andamento .marca{border-color:var(--acento);color:var(--acento)}
 .etapa.andamento .marca::before{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--acento);border-right-color:transparent;animation:giro .8s linear infinite}
 .etapa.ok .marca{background:var(--entrada);border-color:var(--entrada);color:#fff}
+.etapa.aviso .marca{background:var(--dia);border-color:var(--dia);color:#fff}
 .etapa.erro .marca{background:var(--saida);border-color:var(--saida);color:#fff}
 .etapa.pulada .marca{border-style:dashed}
 .etapa .titulo{font-weight:600;padding-top:3px}
@@ -315,6 +316,7 @@ const ETAPAS = [
   ['migracoes', 'Migrações do banco'],
   ['arquivos', 'Trocar os arquivos'],
   ['reinicio', 'Reiniciar e verificar'],
+  ['cron', 'Backup diário (cron)'],
   ['copia', 'Copiar o backup para este computador'],
   ['changelog', 'Registrar no CHANGELOG'],
 ];
@@ -493,10 +495,10 @@ function marcarEtapa(id, estado, detalhe) {
   if (!li) return;
   li.className = `etapa ${estado}`;
   const i = ETAPAS.findIndex(([e]) => e === id);
-  li.querySelector('.marca').textContent = estado === 'ok' ? '✓' : estado === 'erro' ? '!' : estado === 'pulada' ? '–' : String(i + 1);
+  li.querySelector('.marca').textContent = estado === 'ok' ? '✓' : estado === 'erro' || estado === 'aviso' ? '!' : estado === 'pulada' ? '–' : String(i + 1);
   if (detalhe !== undefined) li.querySelector('.detalhe').textContent = detalhe || '';
   if (estado === 'andamento') inicioEtapa[id] = Date.now();
-  if ((estado === 'ok' || estado === 'erro') && inicioEtapa[id]) {
+  if ((estado === 'ok' || estado === 'erro' || estado === 'aviso') && inicioEtapa[id]) {
     const s = Math.round((Date.now() - inicioEtapa[id]) / 1000);
     li.querySelector('.tempo').textContent = s < 60 ? `${s}s` : `${Math.floor(s / 60)}min ${s % 60}s`;
   }

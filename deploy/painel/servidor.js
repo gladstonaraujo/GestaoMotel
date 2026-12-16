@@ -1,7 +1,7 @@
 'use strict';
 // ===========================================================================
 // Painel de publicação — roda no seu Windows e abre no navegador.
-// Faz o mesmo que o deploy/atualizar-servidor.ps1, mas com tela e senha:
+// É a forma de publicar o sistema (o antigo atualizar-servidor.ps1 só abre este painel):
 //   build → pacote → envio por SFTP → deploy/atualizar.sh no servidor
 //   (backup do banco, migrações pendentes, troca dos arquivos, reinício).
 //
@@ -438,6 +438,7 @@ const TITULOS_REMOTOS = [
   [/^Copiando os arquivos novos/, 'arquivos'],
   [/^Dependências/, 'arquivos'],
   [/^Reiniciando o serviço/, 'reinicio'],
+  [/^Backup diário/, 'cron'],
 ];
 
 async function publicar(cfg, opcoes) {
@@ -530,6 +531,8 @@ async function publicar(cfg, opcoes) {
     // 6. Atualização no servidor (deploy/atualizar.sh)
     let falhouNoServidor = false;
     let backupRemoto = null;
+    let cronDetalhe = 'conferido';
+    const cronAvisos = [];  // avisos da etapa do cron: não derrubam a publicação, mas aparecem no resumo
     const comando =
       `sed -i 's/\\r$//' /tmp/${scriptNome} && bash /tmp/${scriptNome} /tmp/${pacoteNome} ${aspas(cfg.pastaRemota)}; ` +
       `s=$?; rm -f /tmp/${scriptNome} /tmp/${pacoteNome}; exit $s`;
@@ -549,6 +552,11 @@ async function publicar(cfg, opcoes) {
               etapa(achou[1], 'andamento');
             }
           }
+        }
+        if (etapaAtual === 'cron') {
+          if (/^Backup diário agendado/.test(limpa)) cronDetalhe = 'agendado para as 03:00';
+          else if (/^Backup diário já agendado/.test(limpa)) cronDetalhe = 'já agendado';
+          else if (/^Ativando|estava parado|Não achei|Não consegui|não está instalado|Não encontrei|Falta deploy|Ainda não existe|mais de 1 dia|Instale com|Adicione à mão/.test(limpa)) cronAvisos.push(limpa);
         }
         if (/^Nenhuma migração pendente/.test(limpa)) emitir('detalhe', { id: 'migracoes', detalhe: 'nenhuma pendente' });
         const aplicada = limpa.match(/^(\S+\.sql) aplicada\.$/);
@@ -571,11 +579,13 @@ async function publicar(cfg, opcoes) {
         : `A atualização no servidor parou (código ${codigo}). Veja o registro.`);
     }
     etapa('reinicio', 'ok', 'sistema respondendo');
+    if (etapaAtual === 'cron') etapa('cron', cronAvisos.length ? 'aviso' : 'ok', cronAvisos.length ? `${cronDetalhe} · ${cronAvisos.length} aviso(s), veja o registro` : cronDetalhe);
 
     // 7. Cópia do backup para este computador
     const copia = await copiarBackup(conn, cfg, backupRemoto, opcoes);
     let mensagem = g ? `Versão ${g.commit} publicada.` : 'Versão publicada.';
     if (copia && copia.ok) mensagem += ` Backup copiado para ${copia.local}.`;
+    if (cronAvisos.length) mensagem += ` Atenção no backup diário: ${cronAvisos[0]}`;
     if (copia && !copia.ok) mensagem += ` Atenção: o backup ficou só no servidor (${copia.erro}).`;
 
     // 8. CHANGELOG

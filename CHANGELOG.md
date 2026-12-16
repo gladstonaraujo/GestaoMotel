@@ -5,7 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), 
 
 Seções usadas: **Adicionado**, **Alterado**, **Corrigido**, **Segurança**, **Removido**.
 Quando houver migração de banco, ela aparece em **Banco de dados**. O painel de publicação
-(`deploy/painel/abrir-painel.cmd`) e o `deploy/atualizar-servidor.ps1` aplicam sozinhos as que faltam;
+(`deploy/painel/abrir-painel.cmd`) aplica sozinho as que faltam;
 o comando `psql` de cada uma fica para aplicar à mão, se precisar.
 
 Ao publicar, a seção **[Não publicado]** recebe a data da publicação (o painel faz isso sozinho
@@ -13,8 +13,11 @@ quando a opção "Registrar a publicação no CHANGELOG" está marcada).
 
 ## [Não publicado]
 
+### Alterado
+- A publicação passa a ser feita só pelo painel. O `deploy/atualizar-servidor.ps1` virou um atalho que abre o painel.
+
 ### Adicionado
-- **Publicação:** ao final da atualização, o servidor confere o backup diário: garante o serviço do cron ativo, agenda o `backup.sh` às 03:00 se não estiver agendado e avisa se o último backup diário tiver mais de 1 dia.
+- **Publicação:** ao final da atualização, o servidor confere o backup diário: garante o serviço do cron ativo, agenda o `backup.sh` às 03:00 se não estiver agendado e avisa se o último backup diário tiver mais de 1 dia. O painel de publicação mostra essa conferência como uma etapa própria ("Backup diário (cron)"), em âmbar quando houver aviso.
 - **Funcionários:** a aba Equipe mostra os **aniversariantes** de hoje e dos próximos 7 dias (nome, quando e idade que completam).
 - **Funcionários, nova organização:** a tela virou três abas (**Equipe**, **Faltas**, **Trocas de plantão**) com contagem em cada uma, métricas resumidas no topo e busca na equipe. Registrar falta e registrar troca agora abrem dialogs, como adicionar/editar funcionário. Estados vazios explicam o próximo passo (faltas e trocas pedem equipe cadastrada; troca pede ao menos duas pessoas) e quem não é gerente/diretor não vê os botões que não pode usar.
 - **Funcionários:** campo opcional **Data de nascimento** no dialog.

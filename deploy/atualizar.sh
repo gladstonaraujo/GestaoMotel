@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ===========================================================================
 # Atualiza, no servidor, um sistema JÁ INSTALADO a partir do pacote gerado
-# pelo deploy/atualizar-servidor.ps1 (que envia este script e o chama
+# pelo painel de publicação, deploy/painel (que envia este script e o chama
 # sozinho). Normalmente você não roda este arquivo à mão.
 #
 #   bash atualizar.sh <pacote.tar.gz> [pasta-do-sistema]
