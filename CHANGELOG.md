@@ -13,6 +13,8 @@ quando a opção "Registrar a publicação no CHANGELOG" está marcada).
 
 ## [Não publicado]
 
+## 2026-12-16
+
 ### Alterado
 - A publicação passa a ser feita só pelo painel. O `deploy/atualizar-servidor.ps1` virou um atalho que abre o painel.
 
