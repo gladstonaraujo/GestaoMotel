@@ -18,6 +18,9 @@
 #   6. Roda npm install se as dependências mudaram
 #   7. Reinicia o serviço e confere /api/saude — se não subir, volta os
 #      arquivos da versão anterior sozinho
+#   8. Confere o backup diário: garante o cron ativo, agenda o backup.sh se
+#      faltar e avisa se o último backup diário estiver velho (nunca derruba
+#      a atualização: problemas aqui viram só avisos)
 # ===========================================================================
 set -euo pipefail
 
@@ -186,11 +189,79 @@ saude(){
   return 1
 }
 
+# ---- 8. Backup diário (cron) ----
+# Só avisa e corrige; nenhum problema aqui desfaz uma atualização que já funcionou.
+garantir_backup_diario(){
+  titulo "Backup diário (cron)"
+  local backup_sh="$RAIZ/deploy/backup.sh"
+  local pasta="$RAIZ/deploy/backups"
+
+  if [ ! -f "$backup_sh" ]; then
+    aviso "Não achei $backup_sh: o backup diário não pôde ser conferido."; return 0
+  fi
+  if [ ! -f "$RAIZ/deploy/.senha-postgres-gerada" ]; then
+    aviso "Falta deploy/.senha-postgres-gerada: o backup.sh não vai conseguir acessar o banco (rode o instalar.sh)."
+  fi
+  if ! command -v crontab >/dev/null 2>&1; then
+    aviso "O 'crontab' não está instalado no servidor, então o backup diário não pode ser agendado."
+    aviso "Instale com: sudo apt install cron   (e rode esta atualização de novo)"
+    return 0
+  fi
+
+  # serviço do cron ativo (o nome é 'cron' no Debian/Ubuntu e 'crond' nas outras distribuições)
+  local servico_cron=""
+  for nome in cron crond; do
+    systemctl list-unit-files "$nome.service" 2>/dev/null | grep -q "^$nome.service" && { servico_cron="$nome"; break; }
+  done
+  if [ -z "$servico_cron" ]; then
+    aviso "Não encontrei o serviço do cron (cron/crond) para conferir se está ativo."
+  elif systemctl is-active --quiet "$servico_cron"; then
+    echo "Serviço $servico_cron ativo."
+  else
+    aviso "O serviço $servico_cron estava parado. Ativando..."
+    if sudo_ systemctl enable --now "$servico_cron"; then ok "Serviço $servico_cron ativado."
+    else aviso "Não consegui ativar o $servico_cron. Rode: sudo systemctl enable --now $servico_cron"; fi
+  fi
+
+  # a linha do backup no crontab de quem roda o sistema (ignora linhas comentadas)
+  local atual existente
+  atual="$(crontab -l 2>/dev/null || true)"
+  existente="$(grep -v '^[[:space:]]*#' <<< "$atual" | grep -F "$backup_sh" || true)"
+  if [ -n "$existente" ]; then
+    echo "Backup diário já agendado:"
+    sed 's/^/  /' <<< "$existente"
+  else
+    local bash_bin linha
+    bash_bin="$(command -v bash)"
+    linha="0 3 * * * $bash_bin \"$backup_sh\" >> \"$pasta/backup-cron.log\" 2>&1"
+    mkdir -p "$pasta"
+    if { [ -n "$atual" ] && printf '%s\n' "$atual"; printf '%s\n' "# Backup diário do banco (adicionado por atualizar.sh)" "$linha"; } | crontab -; then
+      ok "Backup diário agendado para as 03:00:"
+      echo "  $linha"
+    else
+      aviso "Não consegui gravar o crontab. Adicione à mão (crontab -e):"
+      aviso "  0 3 * * * $bash_bin \"$backup_sh\""
+    fi
+  fi
+
+  # o último backup diário existe e é recente?
+  local ultimo
+  ultimo="$(find "$pasta" -maxdepth 1 -name 'gestao_motel_*.backup' ! -name '*antes-atualizacao*' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n1 | cut -d' ' -f2-)"
+  if [ -z "$ultimo" ]; then
+    aviso "Ainda não existe nenhum backup diário em $pasta (normal logo após agendar; confira amanhã)."
+  elif [ -n "$(find "$ultimo" -mtime +1 2>/dev/null)" ]; then
+    aviso "O último backup diário tem mais de 1 dia: $(basename "$ultimo"). Confira o log: $pasta/backup-cron.log"
+  else
+    echo "Último backup diário: $(basename "$ultimo")"
+  fi
+}
+
 titulo "Reiniciando o serviço"
 sudo_ systemctl restart "$SERVICO"
 if saude; then
   rm -f "$PACOTE"
   ok "\nAtualização concluída. Sistema respondendo em http://127.0.0.1:$PORTA"
+  garantir_backup_diario || aviso "A conferência do backup diário falhou, mas a atualização foi concluída."
   exit 0
 fi
 

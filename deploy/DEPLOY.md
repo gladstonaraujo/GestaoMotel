@@ -72,6 +72,11 @@
   Teste rodando `bash deploy/backup.sh` manualmente uma vez, pra confirmar
   que gera o arquivo em `deploy/backups/`.
 
+  Se esquecer, a próxima atualização (`atualizar.sh`) confere o cron, ativa o
+  serviço se estiver parado, agenda o backup das 03:00 quando faltar e avisa se
+  o último backup diário tiver mais de 1 dia. Isso só gera avisos: nunca
+  derruba uma atualização que deu certo.
+
 - **Guarde a senha do banco em local seguro** — está em
   `deploy/.senha-postgres-gerada`. Não precisa decorar, só não apagar o
   arquivo nem deixar ele acessível pra qualquer um (já fica só com
@@ -152,8 +157,3 @@ reiniciar o serviço) é pedida. Sem chave, a senha do SSH é pedida duas vezes.
 (rodam em ordem de nome) e devem poder rodar mais de uma vez
 (`IF NOT EXISTS`, `ON CONFLICT DO NOTHING` etc.). Coloque a mesma mudança no
 `schema.sql`, para instalações novas.
-
-## Se um dia precisar instalar num Windows em vez de Linux
-Veja `windows-instalar.ps1`, `windows-backup.ps1` e `windows-DEPLOY.md` —
-fazem a mesma coisa, mas com PowerShell, Serviço do Windows e Firewall do
-Windows.

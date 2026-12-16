@@ -53,7 +53,7 @@ telas nas views dos módulos, build por descoberta de pastas). Rode antes do bui
 
 ## Instaladores
 
-`deploy/instalar.sh` (systemd) e `deploy/windows-instalar.ps1` (nssm) rodam
+`deploy/instalar.sh` (systemd) roda
 `npm install` e `npm run build`, e registram o serviço para iniciar `dist/server.js`.
 Esses instaladores assumem o **projeto completo** no servidor.
 
@@ -67,7 +67,7 @@ npm run build
 
 Depois, reinicie o serviço. Se o serviço foi instalado antes desta mudança, ele ainda
 aponta para `server.js`; para usar o empacotado, altere o comando do serviço
-(`ExecStart` no systemd, ou `nssm set <servico> AppParameters dist\server.js` no Windows).
+(`ExecStart` no systemd).
 Sem isso ele continua funcionando, só que rodando o código-fonte.
 
 ## Publicar sem o código-fonte legível
