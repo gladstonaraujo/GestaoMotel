@@ -2,12 +2,14 @@ const express = require('express');
 const db = require('../db');
 const { autenticar, exigirUnidade, exigirAcessoAoRegistro } = require('../middleware/auth');
 const { registrarExclusao } = require('./historicoExclusoes');
-const { hoje: hojeBelem, dataDoPlantao, inicioConsultaFuncionario } = require('../utils/data');
+const { hoje: hojeBelem, dataDoPlantao, deslocarData, inicioConsultaFuncionario } = require('../utils/data');
 const { dataValida, valorPositivo, texto, primeiroErro } = require('../utils/validar');
 
 const router = express.Router();
 router.use(autenticar);
 
+const DIAS_MAX_FECHAMENTO_GERENTE = 5;
+const DIAS_MAX_ATRASO = 5;
 const ehGestor = usuario => ['gerente', 'admin'].includes(usuario.papel);
 
 // Funcionário e inspetor só enxergam os últimos 7 dias: o "de" nunca vai antes do início da janela.
@@ -57,8 +59,19 @@ router.post('/', exigirUnidade, async (req, res) => {
   // como "hoje" — de madrugada o plantão da noite ainda é o do dia anterior.
   const hoje = hojeBelem();
   const dataAlterada = data !== hoje && data !== dataDoPlantao();
+  // Funcionário e inspetor podem lançar com até 5 dias de atraso (nunca em data futura).
   if (dataAlterada && !ehGestor(req.usuario)) {
-    return res.status(403).json({ erro: 'Só gerente e diretor podem lançar em outra data.' });
+    const limiteAtraso = deslocarData(dataDoPlantao(), -DIAS_MAX_ATRASO);
+    if (data < limiteAtraso || data > hoje) {
+      return res.status(403).json({ erro: `Só é possível lançar com até ${DIAS_MAX_ATRASO} dias de atraso.` });
+    }
+  }
+  // regra: fechamento (compra parcelada) — gerente só lança do plantão em andamento até 5 dias antes
+  if (categoria_id === 'parcelado' && req.usuario.papel === 'gerente') {
+    const limite = deslocarData(dataDoPlantao(), -DIAS_MAX_FECHAMENTO_GERENTE);
+    if (data < limite || data > hoje) {
+      return res.status(403).json({ erro: `Gerente só pode lançar fechamento dos últimos ${DIAS_MAX_FECHAMENTO_GERENTE} dias.` });
+    }
   }
   // regra: falta de caixa e retirada em espécie exigem observação; qualquer outra saída (gerente/admin) exige foto
   const categoriasSemFotoObrigatoria = ['quebra', 'retirada'];

@@ -69,6 +69,10 @@
 .form-lanc-caixa{
   max-width:960px;
 }
+.form-linha-data-lancar{
+  max-width:240px;
+  margin-bottom:16px;
+}
 .form-linha-topo-lancar{
   display:grid;
   grid-template-columns:minmax(200px, 1fr) minmax(200px, 1fr) minmax(220px, 1.2fr);

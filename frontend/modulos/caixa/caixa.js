@@ -159,8 +159,12 @@ async function salvarLancamento(){
   // funcionário e inspetor sempre lançam no plantão em andamento (a tela pode ter ficado aberta
   // desde o plantão anterior, então a data é recalculada na hora de salvar)
   const ehGestor = usuario.papel==='admin' || usuario.papel==='gerente';
-  if(!ehGestor) document.getElementById('sel-data').value=dataDoPlantao();
   const dataEscolhida=dataAtual();
+  if(!ehGestor && (dataEscolhida<deslocarData(dataDoPlantao(), -DIAS_MAX_ATRASO) || dataEscolhida>dataDoPlantao())){
+    msg.style.color='var(--saida)';
+    msg.textContent=`Só é possível lançar com até ${DIAS_MAX_ATRASO} dias de atraso.`;
+    return;
+  }
   const registradoEm=hoje();
   // de madrugada o plantão da noite ainda é o do dia anterior — isso não conta como data alterada
   const dataAlterada = dataEscolhida !== registradoEm && dataEscolhida !== dataDoPlantao();
@@ -356,7 +360,20 @@ function limparCamposLancamento(){
   removerFoto();
 }
 
+function definirDataLancar(){
+  const v=document.getElementById('f-data-lanc').value;
+  if(!v) return;
+  document.getElementById('sel-data').value=v;
+  desenhar();
+}
+
 function desenharLancar(){
+  const campoData=document.getElementById('f-data-lanc');
+  const barra=document.getElementById('sel-data');
+  campoData.min=barra.min||''; campoData.max=barra.max||'';
+  campoData.value=dataAtual();
+  document.getElementById('dica-data-lancar').textContent = (usuario.papel==='admin' || usuario.papel==='gerente')
+    ? '' : `Pode ser até ${DIAS_MAX_ATRASO} dias atrás.`;
   if(document.getElementById('f-modo-despesa')) mudarModoDespesa();
   // o formulário abre no turno em andamento (antes sempre abria em "Dia", e quem lançava
   // à noite sem reparar gravava no turno errado); depois disso respeita a escolha da pessoa
@@ -366,8 +383,8 @@ function desenharLancar(){
   }
   const ehGestor = usuario.papel==='admin' || usuario.papel==='gerente';
   document.getElementById('sub-lancar').textContent = ehGestor
-    ? `${nomeUnidade(unidadeAtual())} · ${dataBr(dataAtual())} — troque a unidade ou a data na barra acima.`
-    : `${nomeUnidade(unidadeAtual())} · plantão de ${dataBr(dataDoPlantao())} — o lançamento entra sempre no plantão em andamento.`;
+    ? `${nomeUnidade(unidadeAtual())} · ${dataBr(dataAtual())} — troque a unidade na barra acima ou a data no formulário.`
+    : `${nomeUnidade(unidadeAtual())} · plantão de ${dataBr(dataDoPlantao())} — dá pra lançar com até ${DIAS_MAX_ATRASO} dias de atraso, trocando a data no formulário.`;
 
   // Últimos 7 dias de plantão (o em andamento e os 6 anteriores) — funcionário e inspetor só
   // enxergam isso (a API também limita); para gerente e diretor é só o recorte desta lista.
@@ -701,6 +718,11 @@ async function salvarParcela(){
     msg.textContent='Preencha descrição, valor total da compra e valor desta parcela.';
     return;
   }
+  if(usuario.papel==='gerente' && (data<deslocarData(dataDoPlantao(), -DIAS_MAX_FECHAMENTO_GERENTE) || data>hoje())){
+    msg.style.color='var(--saida)';
+    msg.textContent=`Só é possível lançar fechamento dos últimos ${DIAS_MAX_FECHAMENTO_GERENTE} dias.`;
+    return;
+  }
   const podeAnexarFoto = usuario.papel==='admin' || usuario.papel==='gerente';
   if(podeAnexarFoto && !AppEstado.ui.fotoPendenteParcela){
     msg.style.color='var(--saida)';
@@ -737,7 +759,16 @@ async function salvarParcela(){
   desenhar();
 }
 
+const DIAS_MAX_FECHAMENTO_GERENTE = 5;
+function limitarDataFechamento(){
+  const campo=document.getElementById('fp-data');
+  if(usuario.papel!=='gerente'){ campo.removeAttribute('min'); campo.removeAttribute('max'); return; }
+  campo.min=deslocarData(dataDoPlantao(), -DIAS_MAX_FECHAMENTO_GERENTE);
+  campo.max=hoje();
+}
+
 function desenharFechamento(){
+  limitarDataFechamento();
   const un=unidadeAtual();
   const parcelasUnidade = AppEstado.dados.lancamentos
     .map((l,i)=>({...l, indiceReal:i}))
