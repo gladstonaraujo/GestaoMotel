@@ -309,3 +309,69 @@ function desenharUsuarios(){
     </tr>`;
   }).join('');
 }
+
+/* =========== PRIMEIROS PASSOS (só admin) =========== */
+// Cada passo se verifica pelos dados que já existem; a ordem segue a dependência entre eles
+// (não dá para lançar sem unidade, nem escalar sem usuário...). `acao` é o nome da ação declarativa.
+function passosDeConfiguracao(){
+  const d=AppEstado.dados;
+  const unidades=UNIDADES.length;
+  const comSuites=UNIDADES.filter(u=>d.suitesConfig.some(s=>s.unidade===u.id)).length;
+  const comEquipe=UNIDADES.filter(u=>d.funcionarios.some(f=>f.unidade===u.id)).length;
+  const usuariosExtras=d.usuarios.filter(u=>u.papel!=='admin').length;
+  const tiposAtivos=d.tiposDespesa.filter(t=>t.ativo).length;
+  const produtosAtivos=d.produtos.filter(p=>p.ativo).length;
+  const plural=(n,um,varios)=>`${n} ${n===1?um:varios}`;
+
+  return [
+    {titulo:'Unidades da rede', porque:'Tudo no sistema pertence a uma unidade: caixa, boletos, equipe e suítes.',
+     feito:unidades>0, detalhe:unidades ? plural(unidades,'unidade ativa','unidades ativas') : 'Nenhuma unidade cadastrada.',
+     acao:'unidades', rotulo:'Abrir Unidades'},
+    {titulo:'Usuários e acessos', porque:'Gerentes, funcionários e inspetores só entram nas unidades e telas que você liberar.',
+     feito:usuariosExtras>0, detalhe:usuariosExtras ? plural(usuariosExtras,'usuário cadastrado','usuários cadastrados')+' além de você' : 'Só você tem acesso por enquanto.',
+     acao:'usuarios', rotulo:'Cadastrar usuários'},
+    {titulo:'Suítes de cada unidade', porque:'Dão a base do RevPAR e da ocupação: quantas suítes cada unidade tem, por categoria.',
+     feito:unidades>0 && comSuites===unidades, detalhe:`${comSuites} de ${unidades} unidades configuradas`,
+     acao:'revpar', rotulo:'Configurar suítes'},
+    {titulo:'Tipos de despesa', porque:'Folha, FGTS, energia, impostos… A tela Despesas só aceita tipos que existam aqui.',
+     feito:tiposAtivos>0, detalhe:tiposAtivos ? plural(tiposAtivos,'tipo ativo','tipos ativos') : 'Nenhum tipo ativo.',
+     acao:'impostos', rotulo:'Gerenciar tipos'},
+    {titulo:'Catálogo de produtos', porque:'O consumo do plantão e o controle de vencidos usam esta lista.',
+     feito:produtosAtivos>0, detalhe:produtosAtivos ? plural(produtosAtivos,'produto ativo','produtos ativos') : 'Nenhum produto cadastrado.',
+     acao:'produtos', rotulo:'Cadastrar produtos'},
+    {titulo:'Equipe de cada unidade', porque:'Faltas, trocas de plantão e aniversários dependem da equipe cadastrada.',
+     feito:unidades>0 && comEquipe===unidades, detalhe:`${comEquipe} de ${unidades} unidades com equipe`,
+     acao:'funcionarios', rotulo:'Cadastrar equipe'},
+    {titulo:'Primeiro lançamento no caixa', porque:'Com o caixa rodando, o Painel e as Finanças passam a mostrar resultado.',
+     feito:d.lancamentos.length>0, detalhe:d.lancamentos.length ? plural(d.lancamentos.length,'lançamento registrado','lançamentos registrados') : 'Nada lançado ainda.',
+     acao:'novo-lancamento', rotulo:'Fazer um lançamento'}
+  ];
+}
+
+function desenharConfiguracao(){
+  const passos=passosDeConfiguracao();
+  const concluidos=passos.filter(p=>p.feito).length;
+  const proximo=passos.findIndex(p=>!p.feito);
+  document.getElementById('cfg-contagem').textContent=`${concluidos}/${passos.length}`;
+  document.getElementById('cfg-legenda').textContent = concluidos===passos.length ? 'tudo pronto' : 'passos concluídos';
+  document.getElementById('cfg-preenche').style.width=Math.round(concluidos/passos.length*100)+'%';
+
+  document.getElementById('cfg-passos').innerHTML=passos.map((p,i)=>{
+    const ehProximo=i===proximo;
+    const estado=p.feito ? 'feito' : ehProximo ? 'proximo' : 'pendente';
+    const comando = p.acao==='novo-lancamento' ? 'abrirNovoLancamento()' : `abrir('${p.acao}')`;
+    const podeAbrir = p.acao==='novo-lancamento' ? podeAbrirNovoLancamento() : podeAbrirTela(p.acao);
+    const botao = podeAbrir
+      ? `<button type="button" class="${ehProximo?'btn-salvar':'btn-cancelar'}" data-click="${comando}">${p.feito?'Rever':esc(p.rotulo)}</button>`
+      : '<span class="cfg-sem-acesso">Gerenciado pelo suporte</span>';
+    return `<li class="cfg-passo ${estado}">
+      <span class="cfg-marca" aria-hidden="true">${p.feito?'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':i+1}</span>
+      <div class="cfg-texto">
+        <h3>${esc(p.titulo)}${ehProximo?'<span class="cfg-etiqueta">Próximo passo</span>':''}</h3>
+        <p>${esc(p.porque)}</p>
+        <small class="cfg-detalhe">${esc(p.detalhe)}</small>
+      </div>
+      <div class="cfg-acao">${botao}</div>
+    </li>`;
+  }).join('');
+}
