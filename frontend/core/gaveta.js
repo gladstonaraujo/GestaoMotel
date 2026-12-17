@@ -52,8 +52,8 @@ function devolverConteudoDaGaveta(){
 
 async function abrirNovoLancamento(opcoes){
   if(gavetaAberta || gavetaAbrindo || !podeAbrirNovoLancamento()) return;
-  if(unidadeAtual()===TODAS_UNIDADES){
-    avisar('Escolha uma unidade na barra superior para lançar.');
+  if(typeof telaAceitaVariasUnidades==='function' && telaAceitaVariasUnidades() && unidadesMulti().length>1){
+    avisar('Escolha uma única unidade na barra superior para lançar.');
     return;
   }
   gavetaAbrindo = true;

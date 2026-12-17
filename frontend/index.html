@@ -513,7 +513,17 @@
   <div class="barra-unidade barra-contexto">
     <div class="filtro">
       <label for="sel-unidade">Unidade</label>
-      <select id="sel-unidade" data-change="desenhar()"></select>
+      <select id="sel-unidade" data-change="aoMudarUnidade()"></select>
+    </div>
+    <div class="filtro oculto" id="filtro-unidades-multi">
+      <label id="rot-unidades-multi">Unidades</label>
+      <div class="multi-unidades">
+        <button type="button" class="multi-botao" id="btn-unidades-multi" aria-haspopup="true" aria-expanded="false" aria-labelledby="rot-unidades-multi txt-unidades-multi" data-click="alternarListaUnidades()">
+          <span id="txt-unidades-multi"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="multi-lista oculto" id="lista-unidades-multi" role="group" aria-labelledby="rot-unidades-multi"></div>
+      </div>
     </div>
     <div class="filtro">
       <label for="sel-data">Data</label>

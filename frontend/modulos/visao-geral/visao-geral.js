@@ -39,7 +39,7 @@ function graficoTendenciaSvg(pontosReais, valorProjetado, diaFinal){
 function desenharTendenciaProjecao(){
   const cont=document.getElementById('grafico-tendencia');
   if(!cont) return;
-  const un=unidadeAtual();
+  const un=unidadesMulti();
   const mesAtual=hoje().slice(0,7);
   const diaHoje=parseInt(hoje().slice(8,10),10);
   const diasNoMes=diasDoMes(mesAtual);
@@ -48,7 +48,7 @@ function desenharTendenciaProjecao(){
   const pontosReais=[];
   for(let d=1; d<=diaHoje; d++){
     const dataStr=`${mesAtual}-${String(d).padStart(2,'0')}`;
-    const doDia=AppEstado.dados.lancamentos.filter(l=>l.unidade===un && l.data===dataStr);
+    const doDia=AppEstado.dados.lancamentos.filter(l=>emUnidades(l.unidade,un) && l.data===dataStr);
     acumulado += somar(doDia.filter(l=>l.tipo==='entrada')) - somar(doDia.filter(l=>l.tipo==='saida'));
     pontosReais.push({dia:d, valor:acumulado});
   }
@@ -66,7 +66,7 @@ function desenharTendenciaProjecao(){
   const mesAnterior=deslocarData(mesAtual+'-01',-1).slice(0,7);
   const diasMesAnterior=diasDoMes(mesAnterior);
   const saldoMesAnterior=AppEstado.dados.lancamentos
-    .filter(l=>l.unidade===un && l.data.startsWith(mesAnterior))
+    .filter(l=>emUnidades(l.unidade,un) && l.data.startsWith(mesAnterior))
     .reduce((t,l)=>t+(l.tipo==='entrada'?l.valor:-l.valor),0);
   const mediaMesAnterior=saldoMesAnterior/diasMesAnterior;
   const percorrido=Math.round(diaHoje/diasNoMes*100);
@@ -113,12 +113,12 @@ function desenharKpisPainel(un,datas,per){
 
 function desenharPainel(){
   desenharTendenciaProjecao();
-  const un=unidadeAtual(), datas=listaDatas();
+  const un=unidadesMulti(), datas=listaDatas();
   const movs=filtrar({unidade:un,datas});
   const ent=movs.filter(l=>l.tipo==='entrada'), sai=movs.filter(l=>l.tipo==='saida');
   const totE=somar(ent), totS=somar(sai), saldo=totE-totS;
 
-  document.getElementById('titulo-painel').textContent=nomeUnidade(un);
+  document.getElementById('titulo-painel').textContent=rotuloUnidades(un);
   const per=diasPeriodo();
   document.getElementById('sub-painel').textContent =
     per===1 ? 'Movimento de '+dataBr(datas[0])
@@ -153,8 +153,7 @@ function desenharPainel(){
 }
 
 /* =========== ALERTAS DE DESPESAS (duplicadas / fora do padrão) =========== */
-function calcularAlertas(){
-  const ids = unidadesDoUsuario();
+function calcularAlertas(ids = unidadesDoUsuario()){
   const desde = diaMenos(29);
   const saidas = AppEstado.dados.lancamentos.filter(l => l.tipo==='saida' && ids.includes(l.unidade) && l.data>=desde);
   const alertas = [];
@@ -282,7 +281,7 @@ function secoesRelatorioSelecionadas(){
 function calcularDadosRelatorio(){
   const {inicio, fim, dias, datas} = intervaloRelatorio();
 
-  const ids=unidadesDoUsuario();
+  const ids=unidadesMulti();
   const movsPeriodo = AppEstado.dados.lancamentos.filter(l=> ids.includes(l.unidade) && datas.includes(l.data));
   const totE=somar(movsPeriodo.filter(l=>l.tipo==='entrada'));
   const totS=somar(movsPeriodo.filter(l=>l.tipo==='saida'));
@@ -296,7 +295,7 @@ function calcularDadosRelatorio(){
   const porCategoria = SAIDAS.map(c=>({nome:c.nome, valor:somar(movsPeriodo.filter(l=>l.tipo==='saida'&&l.categoria===c.id))}))
     .filter(i=>i.valor>0).sort((a,b)=>b.valor-a.valor).slice(0,5);
 
-  const alertas = calcularAlertas();
+  const alertas = calcularAlertas(ids);
   const vistoriasPeriodo = AppEstado.dados.vistorias.filter(v=> ids.includes(v.unidade) && datas.includes(v.data));
   const vistoriasComProblema = vistoriasPeriodo.filter(v=>v.itens.some(i=>i.status==='problema'));
 
@@ -378,7 +377,7 @@ function calcularDadosRelatorio(){
   const rankingVistoriaFuncionarios = listaPessoasVistoria.filter(p=>p.papel==='funcionario' || p.papel==='inspetor')
     .sort((a,b)=> b.aproveitamento-a.aproveitamento || b.vistorias-a.vistorias);
 
-  return {dias, inicio, fim, totE, totS, porUnidade, porCategoria, alertas, vistoriasPeriodo, vistoriasComProblema,
+  return {unidades:ids, todasAsUnidades:ids.length===unidadesDoUsuario().length, dias, inicio, fim, totE, totS, porUnidade, porCategoria, alertas, vistoriasPeriodo, vistoriasComProblema,
     faltasPeriodo, faltasJustificadas, faltasNaoJustificadas, rankingFaltas,
     trocasPeriodo, trocasDia, trocasNoite,
     lancamentosDetalhados, boletosVencendo, contasVencendo,
@@ -391,15 +390,15 @@ function calcularDadosRelatorio(){
 function kpisRelatorio(r,tem){
   const datas=[];
   for(let d=r.inicio; d<=r.fim; d=deslocarData(d,1)) datas.push(d);
-  const atual=indicadoresDoPeriodo(null,datas);
-  const anterior=indicadoresDoPeriodo(null,datas.map(d=>deslocarData(d,-datas.length)));
+  const atual=indicadoresDoPeriodo(r.unidades,datas);
+  const anterior=indicadoresDoPeriodo(r.unidades,datas.map(d=>deslocarData(d,-datas.length)));
   const rotulosDias=atual.serie.map(s=>dataBr(s.dia));
   const apoioAnterior=datas.length===1?'vs dia anterior':'vs período anterior';
   const periodo=r.dias===1 ? 'hoje, '+dataBr(r.fim) : dataBr(r.inicio)+' a '+dataBr(r.fim);
   const pctVistoria=r.vistoriasPeriodo.length ? Math.round(r.vistoriasComProblema.length/r.vistoriasPeriodo.length*100) : 0;
 
   const cartoes=[
-    cartaoKpi({rotulo:'Saldo da rede',valor:fmt(atual.saldo),classeValor:atual.saldo>=0?'positivo':'negativo',destaque:true,
+    cartaoKpi({rotulo:r.todasAsUnidades?'Saldo da rede':'Saldo das unidades',valor:fmt(atual.saldo),classeValor:atual.saldo>=0?'positivo':'negativo',destaque:true,
       delta:variacaoKpi(atual.saldo,anterior.saldo,true),apoio:apoioAnterior,
       grafico:miniGrafico(atual.serie.reduce((acc,s)=>{ acc.push((acc.length?acc[acc.length-1]:0)+s.saldo); return acc; },[]),rotulosDias)}),
     cartaoKpi({rotulo:'Entradas',valor:fmt(atual.entradas),classeValor:'verde',
@@ -425,7 +424,7 @@ function kpisRelatorio(r,tem){
   if(tem('vencidos')) cartoes.push(cartaoKpi({rotulo:'Prejuízo com vencidos',valor:fmt(r.produtosVencidosPrejuizo),
     classeValor:r.produtosVencidosPrejuizo?'vermelho':'',apoio:`${r.produtosVencidosPeriodo.length} registro(s) · ${r.produtosVencidosItens} item(ns)`}));
 
-  return `<p class="secao-sub u-mb-10">Indicadores da rede · ${periodo}</p>
+  return `<p class="secao-sub u-mb-10">Indicadores ${r.todasAsUnidades?'da rede':'de '+esc(rotuloUnidades(r.unidades))} · ${periodo}</p>
     <div class="kpis" aria-live="polite">${cartoes.join('')}</div>`;
 }
 
@@ -705,10 +704,10 @@ function baixarRelatorioResumido(){
 </style></head>
 <body>
   <h1>Relatório resumido — Rede A2</h1>
-  <p class="sub">${tituloPeriodo} · gerado em ${dataBr(hoje())} por ${esc(usuario.nome)}</p>
+  <p class="sub">${r.todasAsUnidades?'':esc(r.unidades.map(nomeUnidade).join(', '))+' · '}${tituloPeriodo} · gerado em ${dataBr(hoje())} por ${esc(usuario.nome)}</p>
 
   <div class="destaque">
-    <div class="rot">Saldo da rede</div>
+    <div class="rot">${r.todasAsUnidades?'Saldo da rede':'Saldo das unidades'}</div>
     <div class="val">${fmt(saldo)}</div>
     <div class="grid">
       <div><span>Entradas</span><b>${fmt(r.totE)}</b></div>
@@ -747,6 +746,7 @@ async function copiarRelatorio(){
   const tem = s => secoes.includes(s);
 
   linhas.push(r.dias===1 ? `RELATÓRIO DIÁRIO COMPLETO — ${dataBr(r.fim)}` : `RELATÓRIO DA REDE — ${dataBr(r.inicio)} a ${dataBr(r.fim)}`);
+  if(!r.todasAsUnidades) linhas.push('Unidades: '+r.unidades.map(nomeUnidade).join(', '));
   linhas.push('');
   linhas.push(`Saldo geral: ${fmt(saldo)}`);
   linhas.push(`Entradas: ${fmt(r.totE)}  |  Saídas: ${fmt(r.totS)}`);
@@ -888,14 +888,13 @@ async function copiarRelatorio(){
 function desenharRede(){
   const todas=unidadesDoUsuario();
   if(todas.length<2) return;
-  // seletor "Unidade" da barra: "Todas as unidades" compara a rede inteira; uma unidade mostra só ela
-  const escolhida=document.getElementById('sel-unidade').value;
-  const ids = todas.includes(escolhida) ? [escolhida] : todas;
+  // seletor "Unidades" da barra: compara só as unidades marcadas (por padrão, todas)
+  const ids=unidadesMulti();
   const datas=listaDatas();
   const periodo = datas.length===1 ? 'Comparação em '+dataBr(datas[0])
     : `De ${dataBr(datas[0])} a ${dataBr(datas[datas.length-1])} · ${datas.length} dias`;
   document.getElementById('sub-rede').textContent =
-    (ids.length===1 ? nomeUnidade(ids[0])+' · ' : 'Todas as unidades · ')+periodo;
+    rotuloUnidades(ids)+' · '+periodo;
 
   const dados=ids.map(id=>{
     const m=filtrar({unidade:id,datas});
@@ -916,7 +915,7 @@ function desenharRede(){
       <td class="n num">${fmt(d.din)}</td>
     </tr>`).join('') +
     `<tr class="separador-superior">
-      <td class="neutro-forte">${ids.length===1?'Total':'Total da rede'}</td>
+      <td class="neutro-forte">${ids.length===todas.length?'Total da rede':'Total'}</td>
       <td class="n verde num">${fmt(tot.e)}</td>
       <td class="n vermelho num">${fmt(tot.s)}</td>
       <td class="n neutro-forte num">${fmt(tot.saldo)}</td>

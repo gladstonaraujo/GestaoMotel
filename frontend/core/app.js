@@ -163,30 +163,118 @@ function atualizarCabecalho(){
 // tirada ao sair e o seletor volta para a unidade em que estava antes.
 const DIAS_MAX_ATRASO=5;
 const TODAS_UNIDADES='__todas__';
-function ajustarSeletorUnidadeParaTela(tela){
+function ajustarSeletorUnidadeParaTela(){
   const sel=document.getElementById('sel-unidade');
   if(!sel) return;
-  const opcao=sel.querySelector(`option[value="${TODAS_UNIDADES}"]`);
   const ids=unidadesDoUsuario();
-  if(tela==='rede' && ids.length>1){
-    if(!opcao){
-      AppEstado.ui.unidadeForaDaRede=sel.value;
-      sel.insertAdjacentHTML('afterbegin', `<option value="${TODAS_UNIDADES}">Todas as unidades</option>`);
-      sel.value=AppEstado.ui.unidadeNaRede || TODAS_UNIDADES;
-    }
-    sel.disabled=false;
-    return;
-  }
-  if(opcao){
-    const escolhidaNaRede=sel.value;
-    AppEstado.ui.unidadeNaRede=escolhidaNaRede;
-    opcao.remove();
-    // escolheu uma unidade no comparativo? segue nela; estava em "todas"? volta pra de antes
-    const anterior = ids.includes(escolhidaNaRede) ? escolhidaNaRede : AppEstado.ui.unidadeForaDaRede;
-    sel.value = ids.includes(anterior) ? anterior : (ids[0]||'');
-  }
+  if(!ids.includes(sel.value)) sel.value=ids[0]||'';
   sel.disabled = ids.length===1;
 }
+
+/* =========== VÁRIAS UNIDADES ===========
+   Painel, Rede, Relatório e as abas de consulta da Finanças trabalham com um conjunto de unidades. As demais telas
+   (lançar, extrato, compras, fechamento de turno…) seguem com uma unidade só, a do seletor simples.
+   Painel e Finanças compartilham a escolha ("geral"); Rede e Relatório guardam a sua (começam com todas). */
+const emUnidades=(id,un)=>Array.isArray(un) ? un.includes(id) : id===un;
+const ABAS_FINANCAS_DE_UMA_UNIDADE=['compras','turno'];
+
+function telaAceitaVariasUnidades(){
+  if(!usuario || unidadesDoUsuario().length<2) return false;
+  if(telaAtual==='painel' || TELAS_COM_TODAS_POR_PADRAO.includes(telaAtual)) return true;
+  if(telaAtual==='financas'){
+    const aba=AppEstado.ui.abaFinancas || (typeof abaFinancasDaRota==='function' ? abaFinancasDaRota() : 'resumo');
+    return !ABAS_FINANCAS_DE_UMA_UNIDADE.includes(aba);
+  }
+  return false;
+}
+
+// Rede e Relatório guardam a própria escolha e começam com todas as unidades; Painel e Finanças compartilham a deles
+const TELAS_COM_TODAS_POR_PADRAO=['rede','relatorio'];
+const chaveDasUnidades=()=>TELAS_COM_TODAS_POR_PADRAO.includes(telaAtual) ? telaAtual : 'geral';
+
+// Sempre uma lista com pelo menos uma unidade, na ordem do cadastro.
+function unidadesMulti(){
+  const validas=unidadesDoUsuario();
+  const guardadas=((AppEstado.ui.unidadesMulti||{})[chaveDasUnidades()]||[]).filter(id=>validas.includes(id));
+  if(guardadas.length) return validas.filter(id=>guardadas.includes(id));
+  if(chaveDasUnidades()!=='geral') return validas.slice();
+  const atual=unidadeAtual();
+  return validas.includes(atual) ? [atual] : validas.slice(0,1);
+}
+
+function guardarUnidadesMulti(ids){
+  const chave=chaveDasUnidades();
+  AppEstado.ui.unidadesMulti={...(AppEstado.ui.unidadesMulti||{}), [chave]:ids};
+  // a unidade "de trabalho" (formulários, compras, fechamento) acompanha a primeira escolhida
+  if(chave==='geral') document.getElementById('sel-unidade').value=ids[0];
+}
+
+function rotuloUnidades(un){
+  const ids=Array.isArray(un) ? un : [un];
+  if(ids.length===1) return nomeUnidade(ids[0]);
+  return ids.length===unidadesDoUsuario().length ? 'Todas as unidades' : ids.length+' unidades';
+}
+
+// o seletor simples mudou: a escolha de várias passa a ser só essa unidade
+function aoMudarUnidade(){
+  const v=unidadeAtual();
+  if(unidadesDoUsuario().includes(v)) AppEstado.ui.unidadesMulti={...(AppEstado.ui.unidadesMulti||{}), geral:[v]};
+  desenhar();
+}
+
+function atualizarSeletorDeUnidades(){
+  const multi=telaAceitaVariasUnidades();
+  document.getElementById('sel-unidade').closest('.filtro').classList.toggle('oculto',multi);
+  document.getElementById('filtro-unidades-multi').classList.toggle('oculto',!multi);
+  if(!multi){ fecharListaUnidades(); return; }
+  const todas=unidadesDoUsuario(), escolhidas=unidadesMulti();
+  document.getElementById('txt-unidades-multi').textContent =
+    escolhidas.length===todas.length ? `Todas as unidades (${todas.length})`
+    : escolhidas.length===1 ? nomeUnidade(escolhidas[0]) : `${escolhidas.length} de ${todas.length} unidades`;
+  const lista=document.getElementById('lista-unidades-multi');
+  const assinatura=todas.join('|');
+  if(lista.dataset.montada!==assinatura){
+    lista.innerHTML=`<div class="multi-acoes">
+        <button type="button" class="btn-mini" data-click="marcarTodasUnidades()">Todas</button>
+        <button type="button" class="btn-mini" data-click="manterUmaUnidade()">Só uma</button>
+      </div>`
+      + todas.map(id=>`<label class="multi-item"><input type="checkbox" value="${esc(id)}" data-change="alternarUnidadeMulti('${escArg(id)}')"><span>${esc(nomeUnidade(id))}</span></label>`).join('');
+    lista.dataset.montada=assinatura;
+  }
+  // atualiza as caixas no lugar (sem recriar), para não perder o foco do teclado
+  lista.querySelectorAll('input[type=checkbox]').forEach(c=>{
+    c.checked=escolhidas.includes(c.value);
+    c.disabled=escolhidas.length===1 && c.checked; // sempre fica pelo menos uma unidade
+  });
+}
+
+function alternarListaUnidades(){
+  const lista=document.getElementById('lista-unidades-multi');
+  const abrir=lista.classList.contains('oculto');
+  lista.classList.toggle('oculto',!abrir);
+  document.getElementById('btn-unidades-multi').setAttribute('aria-expanded',String(abrir));
+  if(abrir) lista.querySelector('input:not(:disabled)')?.focus();
+}
+function fecharListaUnidades(){
+  const lista=document.getElementById('lista-unidades-multi');
+  if(!lista || lista.classList.contains('oculto')) return;
+  lista.classList.add('oculto');
+  document.getElementById('btn-unidades-multi').setAttribute('aria-expanded','false');
+}
+function aplicarUnidadesMulti(ids){
+  if(!ids.length) return;
+  guardarUnidadesMulti(ids);
+  atualizarSeletorDeUnidades();
+  desenhar();
+}
+function alternarUnidadeMulti(id){
+  const todas=unidadesDoUsuario(), atuais=unidadesMulti();
+  aplicarUnidadesMulti(todas.filter(x => x===id ? !atuais.includes(id) : atuais.includes(x)));
+}
+function marcarTodasUnidades(){ aplicarUnidadesMulti(unidadesDoUsuario()); }
+function manterUmaUnidade(){ aplicarUnidadesMulti(unidadesMulti().slice(0,1)); }
+document.addEventListener('click',ev=>{ if(!ev.target.closest('.multi-unidades')) fecharListaUnidades(); });
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') fecharListaUnidades(); });
 
 /* =========== NAVEGAÇÃO =========== */
 let telaAtual='';
@@ -430,7 +518,7 @@ function mudarPeriodoPainel(){
 
 function filtrar({unidade,datas}){
   return AppEstado.dados.lancamentos.filter(l =>
-    (!unidade || l.unidade===unidade) && (!datas || datas.includes(l.data))
+    (!unidade || emUnidades(l.unidade,unidade)) && (!datas || datas.includes(l.data))
   );
 }
 const somar = arr => arr.reduce((s,l)=>s+l.valor,0);
@@ -441,6 +529,7 @@ const somarSaidasEmDinheiro = arr => arr.filter(l=>l.formaPagamentoSaida!=='pix'
 /* =========== DESENHO =========== */
 function desenhar(){
   if(!usuario) return;
+  atualizarSeletorDeUnidades();
   for(const nome of AppModulos.telas[telaAtual]?.desenhar||[]){
     if(nome==='desenharAlertas' && usuario.papel!=='admin') continue;
     window[nome]?.();

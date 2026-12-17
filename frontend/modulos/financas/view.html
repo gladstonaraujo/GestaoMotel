@@ -165,7 +165,7 @@
   <div class="modal-caixa dialogo-pagar dialogo-conta">
     <header class="pag-topo">
       <div>
-        <span class="pag-origem" id="conta-unidade"></span>
+        <span class="pag-origem">Finanças</span>
         <h3 id="conta-titulo">Adicionar conta a pagar</h3>
       </div>
       <button type="button" class="pag-fechar" data-click="fecharNovaConta()" aria-label="Fechar">
@@ -180,6 +180,7 @@
     <p class="pag-efeito" id="conta-dica"></p>
 
     <div class="conta-campos">
+      <div class="conta-campo-largo"><label for="conta-unidade-sel">Unidade</label><select id="conta-unidade-sel"></select></div>
       <div class="conta-campo-largo"><label for="conta-descricao">Descrição</label>
         <input type="text" id="conta-descricao" maxlength="200" autocomplete="off" placeholder="ex.: conta de energia de outubro"></div>
       <div><label for="conta-tipo">Tipo</label><select id="conta-tipo"></select></div>

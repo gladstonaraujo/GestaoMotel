@@ -10,7 +10,7 @@ function despesasPagasNoPeriodo(unidade, datas){
   let fim = datas[datas.length-1];
   if(fim===dataDoPlantao() && hoje()>fim) fim = hoje();
   return AppEstado.dados.contasFixas.filter(c => {
-    if(c.unidade!==unidade || c.status!=='pago' || !c.dataPagamento) return false;
+    if(!emUnidades(c.unidade,unidade) || c.status!=='pago' || !c.dataPagamento) return false;
     const pago = String(c.dataPagamento).slice(0,10);
     return pago>=inicio && pago<=fim;
   });
@@ -28,10 +28,10 @@ function resumoFinanceiroDoPeriodo(unidade, datas){
 // Tudo que ainda falta pagar na unidade, de qualquer origem, em uma lista só.
 function itensAPagar(unidade){
   const d = AppEstado.dados;
-  const boletos = d.boletos.filter(b => b.unidade===unidade && b.status==='pendente').map(b => ({
+  const boletos = d.boletos.filter(b => emUnidades(b.unidade,unidade) && b.status==='pendente').map(b => ({
     chave:'b'+b.id, id:b.id, tipo:'boleto', origem:'Boleto/Pix', descricao:b.descricao, valor:b.valor, vencimento:b.vencimento, destino:'boletos', unidade:b.unidade, codigo:b.pixCopiaCola||b.codigoBarras||'', rotuloCodigo:b.pixCopiaCola?'Código Pix':'Código de barras'
   }));
-  const contas = d.contasFixas.filter(c => c.unidade===unidade && c.status==='pendente').map(c => ({
+  const contas = d.contasFixas.filter(c => emUnidades(c.unidade,unidade) && c.status==='pendente').map(c => ({
     chave:'c'+c.id, id:c.id, tipo:'despesa', origem:nomeTipoConta(c.tipo), descricao:c.descricao, valor:c.valor, vencimento:c.vencimento, destino:'impostos', unidade:c.unidade, codigo:'', rotuloCodigo:''
   }));
   return [...boletos, ...contas].sort((a,b) => a.vencimento<b.vencimento ? -1 : a.vencimento>b.vencimento ? 1 : 0);
@@ -68,15 +68,15 @@ function linhaRazaoFinanceira(rotulo, valor, {sinal='', forte=false, classe=''}=
 function desenharFinancas(){
   aplicarAbaFinancas();
   desenharAtalhosFinancas();
-  const podeAdicionar=usuarioEhGestor() && unidadeAtual()!==TODAS_UNIDADES;
+  const podeAdicionar=usuarioEhGestor();
   document.querySelectorAll('#tela-financas .btn-nova-conta').forEach(b=>b.classList.toggle('oculto',!podeAdicionar));
-  const unidade = unidadeAtual();
+  const unidade = unidadesMulti();
   const datas = listaDatas();
   const atual = resumoFinanceiroDoPeriodo(unidade, datas);
   const anterior = resumoFinanceiroDoPeriodo(unidade, datas.map(d => deslocarData(d, -datas.length)));
 
   const periodo = datas.length>1 ? `${dataBr(datas[0])} a ${dataBr(datas[datas.length-1])}` : dataBr(datas[0]);
-  document.getElementById('fin-contexto').textContent = `${nomeUnidade(unidade)} · ${periodo}`;
+  document.getElementById('fin-contexto').textContent = `${rotuloUnidades(unidade)} · ${periodo}`;
 
   const resultado = document.getElementById('fin-resultado');
   resultado.textContent = fmt(atual.resultado);
@@ -115,7 +115,7 @@ function desenharAPagarFinancas(unidade){
   const proximos = itens.slice(0, 6);
   document.getElementById('fin-agenda').innerHTML = proximos.length
     ? proximos.map(linhaDaAgenda).join('')
-    : '<li class="fin-vazio">Nada a pagar nesta unidade. Boletos e despesas pendentes aparecem aqui.</li>';
+    : '<li class="fin-vazio">Nada a pagar. Boletos e despesas pendentes aparecem aqui.</li>';
 
   // boletos da central que o diretor ainda não distribuiu para as unidades
   const central = usuario.papel==='admin' ? AppEstado.dados.boletosAdmin.filter(b => b.status!=='lancado_completo') : [];
@@ -146,7 +146,7 @@ function pagamentoPodeConfirmar(){
 }
 
 function abrirPagamento(chave){
-  const item=itensAPagar(unidadeAtual()).find(i=>i.chave===chave);
+  const item=itensAPagar(unidadesMulti()).find(i=>i.chave===chave);
   if(!item) return;
   pagamentoEmAndamento=item;
   const atrasado=item.vencimento<hoje();
@@ -254,6 +254,7 @@ function mudarAbaFinancas(nome){
   AppEstado.ui.abaFinancas=nome;
   history.replaceState(null,'',nome==='resumo' ? '#/financas' : '#/financas?aba='+nome);
   aplicarAbaFinancas();
+  atualizarSeletorDeUnidades();
 }
 
 function linhaDaAgenda(i){
@@ -261,7 +262,7 @@ function linhaDaAgenda(i){
   return `<li>
     <button class="fin-agenda-item" data-click="abrirPagamento('${escArg(i.chave)}')" aria-haspopup="dialog">
       <span class="fin-agenda-data${atrasado?' atrasado':''}"><b>${dataBr(i.vencimento).slice(0,5)}</b><small>${diasParaVencer(i.vencimento)}</small></span>
-      <span class="fin-agenda-desc"><b>${esc(i.descricao)}</b><small>${esc(i.origem)}</small></span>
+      <span class="fin-agenda-desc"><b>${esc(i.descricao)}</b><small>${esc(i.origem)}${unidadesMulti().length>1?' · '+esc(nomeUnidade(i.unidade)):''}</small></span>
       <span class="fin-agenda-valor num">${fmt(i.valor)}</span>
     </button>
   </li>`;
@@ -270,7 +271,7 @@ function linhaDaAgenda(i){
 function desenharAPagarCompleto(){
   const faixa=document.getElementById('fin-f-faixa').value;
   const tipo=document.getElementById('fin-f-tipo').value;
-  let itens=itensAPagar(unidadeAtual());
+  let itens=itensAPagar(unidadesMulti());
   if(tipo) itens=itens.filter(i=>i.tipo===tipo);
   if(faixa) itens=faixasDeVencimento(itens).find(f=>f.id===faixa).itens;
   document.getElementById('fin-pagar-completo-total').textContent=
@@ -293,7 +294,7 @@ function prepararFiltroCategoriaMovimentos(){
 
 function desenharMovimentosFinancas(){
   prepararFiltroCategoriaMovimentos();
-  const unidade=unidadeAtual(), datas=listaDatas();
+  const unidade=unidadesMulti(), datas=listaDatas();
   const tipo=document.getElementById('fin-m-tipo').value;
   const categoria=document.getElementById('fin-m-categoria').value;
   const busca=document.getElementById('fin-m-busca').value.trim().toLowerCase();
@@ -318,7 +319,7 @@ function desenharMovimentosFinancas(){
       <td>${dataBr(l.data).slice(0,5)}</td>
       <td><span class="selo ${l.turno}">${l.turno==='dia'?'Dia':'Noite'}</span></td>
       <td>${esc(nomeCategoria(l.categoria))}</td>
-      <td>${esc(l.obs||'—')}${rateio}</td>
+      <td>${esc(l.obs||'—')}${unidade.length>1?`<div class="sub-boleto">${esc(nomeUnidade(l.unidade))}</div>`:''}${rateio}</td>
       <td>${esc(l.por==='sistema'?'—':l.por)}${alterada}</td>
       <td>${l.foto?`<img class="miniatura-tab" src="${esc(l.foto)}" alt="Comprovante" data-click="abrirLightbox('${escArg(l.foto)}','${escArg(legenda)}')">`:'<span class="tracinho">—</span>'}</td>
       <td class="n num ${l.tipo==='entrada'?'verde':'vermelho'}">${l.tipo==='saida'?'−':''}${fmt(l.valor)}</td>
@@ -607,11 +608,13 @@ let modoNovaConta='boleto';
 let fotoNovaConta=null;
 
 function abrirNovaConta(modo){
-  if(!usuarioEhGestor() || unidadeAtual()===TODAS_UNIDADES) return;
+  if(!usuarioEhGestor()) return;
   ['conta-descricao','conta-valor','conta-vencimento','conta-competencia','conta-codigo','conta-pix'].forEach(id=>{ document.getElementById(id).value=''; });
   removerFotoConta();
   document.getElementById('conta-erro').textContent='';
-  document.getElementById('conta-unidade').textContent=nomeUnidade(unidadeAtual());
+  const selUnidade=document.getElementById('conta-unidade-sel');
+  selUnidade.innerHTML=unidadesDoUsuario().map(id=>`<option value="${esc(id)}">${esc(nomeUnidade(id))}</option>`).join('');
+  selUnidade.value=unidadeAtual();
   document.getElementById('conta-salvar').disabled=false;
   mudarModoConta(modo==='despesa'?'despesa':'boleto');
   const modal=document.getElementById('modal-conta');
@@ -684,7 +687,7 @@ async function salvarNovaConta(){
     const foto=fotoNovaConta ? await enviarFoto(fotoNovaConta.dataUrl) : null;
     if(modoNovaConta==='boleto'){
       await api('/boletos',{method:'POST',body:JSON.stringify({
-        unidade_id:unidadeAtual(), descricao, valor, vencimento, tipo, foto_url:foto,
+        unidade_id:document.getElementById('conta-unidade-sel').value, descricao, valor, vencimento, tipo, foto_url:foto,
         codigo_barras:document.getElementById('conta-codigo').value.trim()||null,
         pix_copia_cola:document.getElementById('conta-pix').value.trim()||null
       })});
@@ -692,7 +695,7 @@ async function salvarNovaConta(){
     }else{
       const competencia=document.getElementById('conta-competencia').value;
       await api('/contas-fixas',{method:'POST',body:JSON.stringify({
-        unidade_id:unidadeAtual(), tipo, competencia:competencia?competencia+'-01':null, descricao, valor, vencimento, foto_url:foto
+        unidade_id:document.getElementById('conta-unidade-sel').value, tipo, competencia:competencia?competencia+'-01':null, descricao, valor, vencimento, foto_url:foto
       })});
       await recarregarContasFixas();
     }
