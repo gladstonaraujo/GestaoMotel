@@ -830,3 +830,108 @@ nav.abas button.menu-filho{display:none}
 }
 .titulo-tela .trilha-voltar:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:3px}
 @media (hover:hover) and (pointer:fine){.titulo-tela .trilha-voltar:hover{text-decoration:underline;text-underline-offset:3px}}
+
+/* =====================================================================
+   DIREÇÃO EDITORIAL — mesma linguagem da Finanças nas demais telas
+   Números grandes e tabulares, réguas finas no lugar de caixas e sombras.
+   Só usa tokens (vale no tema escuro). Movimento: apenas resposta ao toque.
+   ===================================================================== */
+:root{--ease-saida:cubic-bezier(.23,1,.32,1)}
+
+/* Filtros do topo: uma faixa com régua, não um cartão */
+.barra-contexto{
+  background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;
+  padding-left:0;padding-right:0;padding-bottom:18px;
+}
+
+/* Títulos de tela */
+h2.secao{font-size:clamp(24px,2.6vw,30px);font-weight:650;letter-spacing:-.03em;line-height:1.15;margin-bottom:6px}
+p.secao-sub{font-size:13.5px;line-height:1.55;margin-bottom:26px}
+
+/* Painéis e formulários: régua no topo, sem caixa */
+.painel,.form-lanc{
+  background:none;border:0;border-top:1px solid var(--line-forte);border-radius:0;box-shadow:none;
+  padding:18px 0 22px;
+}
+.painel h3,.form-lanc .titulo-form{
+  margin:0 0 16px;font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--slate);
+}
+.grade{gap:0 clamp(24px,4vw,56px);margin-bottom:12px}
+.grade-larga{gap:0 clamp(24px,4vw,56px)}
+/* Painéis dentro de modais/gaveta continuam sem régua dupla */
+.gaveta .painel,.gaveta .form-lanc,.modal .painel,.modal .form-lanc{border-top:0;padding:0}
+
+/* Números-protagonistas (Painel e Extrato) */
+.kpis{gap:0 clamp(24px,4vw,56px);margin-bottom:12px}
+.kpi{
+  background:none;border:0;border-top:1px solid var(--line-forte);border-radius:0;box-shadow:none;
+  padding:16px 0 20px;min-height:0;gap:8px;
+}
+.kpis-mes .kpi{background:none}
+.kpi-rotulo{font-size:11.5px;letter-spacing:.09em}
+.kpi-valor{font-size:clamp(26px,11cqi,36px);font-weight:600;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.kpi-delta{font-weight:600}
+
+/* O primeiro número ocupa a linha inteira, como o resultado da Finanças */
+.kpis:not(.kpis-mes)>.kpi-destaque{
+  grid-column:1/-1;color:var(--ink);background:none;box-shadow:none;border-top:0;padding:18px 0 28px;
+}
+.kpi-destaque .kpi-rotulo,.kpi-destaque .kpi-apoio{color:var(--slate)}
+.kpi-destaque .kpi-valor{color:var(--ink);font-size:clamp(40px,7vw,72px);font-weight:600;letter-spacing:-.04em;line-height:1}
+.kpi-destaque .kpi-valor.positivo{color:var(--ink)}
+.kpi-destaque .kpi-valor.negativo{color:var(--saida)}
+.kpi-destaque .kpi-delta.bom{background:var(--entrada-fraca);color:var(--entrada)}
+.kpi-destaque .kpi-delta.ruim{background:var(--saida-fraca);color:var(--saida)}
+.kpi-destaque .kpi-delta.neutro{background:var(--bg-pill);color:var(--slate)}
+.kpi-destaque .kpi-spark-linha{stroke:var(--acento)}
+.kpi-destaque .kpi-linha-valor{justify-content:flex-start;gap:clamp(20px,4vw,48px)}
+.kpi-destaque .kpi-spark-wrap{flex:0 1 160px}
+
+/* Extrato: o saldo do dia deixa de ser um bloco escuro */
+.destaque{
+  background:none;color:var(--ink);box-shadow:none;border-radius:0;
+  padding:8px 0 26px;margin-bottom:12px;border-bottom:1px solid var(--line-forte);
+}
+.destaque .rotulo{color:var(--slate);font-size:11.5px;letter-spacing:.09em}
+.destaque .valorao{font-size:clamp(40px,7vw,72px);font-weight:600;letter-spacing:-.04em;line-height:1;margin:8px 0 0;font-variant-numeric:tabular-nums}
+.destaque .valorao.positivo{color:var(--ink)}
+.destaque .valorao.negativo{color:var(--saida)}
+.destaque .apoio{border-top:0;padding-top:0;margin-top:20px}
+.destaque .apoio div span{color:var(--slate)}
+.destaque .apoio div strong{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.destaque .apoio .verde{color:var(--entrada)}
+.destaque .apoio .vermelho{color:var(--saida)}
+
+/* Tabelas: só réguas */
+table.dados th{background:none;border-bottom:1px solid var(--line-forte);padding:10px 14px 10px 0;font-size:11px;letter-spacing:.08em}
+table.dados th:first-child,table.dados th:last-child{border-radius:0}
+table.dados td{padding:13px 14px 13px 0}
+table.dados th:last-child,table.dados td:last-child{padding-right:0}
+table.dados td.n,table.dados th.n{font-variant-numeric:tabular-nums}
+@media (hover:hover) and (pointer:fine){table.dados tbody tr:hover td{background:var(--bg-tabela-hover)}}
+
+/* Linhas de progresso mais finas */
+.trilho{height:4px}
+
+/* Botões: resposta imediata ao toque; sem sombra decorativa */
+.btn-salvar,.btn-cancelar,.btn-mini,.btn-principal,.btn-anexar{
+  transition:background-color .15s var(--ease-saida),border-color .15s var(--ease-saida),color .15s var(--ease-saida),transform .12s var(--ease-saida);
+}
+.btn-salvar:active:not(:disabled),.btn-cancelar:active:not(:disabled),.btn-mini:active:not(:disabled),.btn-principal:active:not(:disabled){transform:scale(.97)}
+.btn-cancelar,.btn-mini{box-shadow:none}
+
+.vazio{padding:32px 0;text-align:left}
+
+@media (max-width:768px){
+  .kpi-valor{font-size:clamp(22px,8cqi,28px)}
+  .kpi-destaque .kpi-valor{font-size:clamp(34px,11vw,48px)}
+  .kpi{padding:12px 0 14px}
+  .barra-contexto .filtro select{min-width:0}
+  .kpis{gap:0 20px}
+}
+.kpi-destaque.kpi-contagem .kpi-valor{font-size:clamp(32px,4.5vw,44px)}
+.kpis:not(.kpis-mes)>.kpi-destaque.kpi-contagem{padding-bottom:22px}
+/* Valores e botões de ação nunca quebram de linha dentro das tabelas */
+table.dados td.n,table.dados th.n{white-space:nowrap}
+table.dados td:last-child:has(.btn-mini){white-space:nowrap}
+table.dados td .btn-mini+.btn-mini{margin-left:4px}

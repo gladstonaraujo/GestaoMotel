@@ -401,3 +401,8 @@
 .func-aniv li.hoje small{color:var(--dia);font-weight:600}
 .func-aniv .func-avatar{width:34px;height:34px;font-size:12px;flex:none}
 .func-aniv .func-troca-mais{margin:10px 2px 0}
+
+/* Direção editorial: faixa de números, listas e lateral sem caixa (ver styles.css) */
+#tela-funcionarios .func-faixa{background:none;border:0;border-top:1px solid var(--line-forte);border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:0}
+#tela-funcionarios .func-lista,#tela-funcionarios .func-lateral{background:none;border:0;border-top:1px solid var(--line-forte);border-radius:0;box-shadow:none}
+#tela-funcionarios .func-lateral{padding-inline:0}

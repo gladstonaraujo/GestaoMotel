@@ -330,7 +330,9 @@ function variacaoKpi(atual,anterior,subirEhBom){
 }
 
 function cartaoKpi({rotulo,valor,classeValor='',delta='',apoio='',grafico='',destaque=false}){
-  return `<div class="kpi${destaque?' kpi-destaque':''}">
+  // contagens (ex.: 0 vistorias) não usam o numeral gigante reservado aos valores em reais
+  const contagem=destaque && !/^\s*(-\s*)?R\$/.test(String(valor).replace(/<[^>]*>/g,''));
+  return `<div class="kpi${destaque?' kpi-destaque':''}${contagem?' kpi-contagem':''}">
     <div class="kpi-rotulo">${rotulo}</div>
     <div class="kpi-linha-valor"><div class="kpi-valor num ${classeValor}">${valor}</div>${grafico}</div>
     ${(delta||apoio) ? `<div class="kpi-rodape">${delta}<span class="kpi-apoio">${apoio}</span></div>` : ''}
