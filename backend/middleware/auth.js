@@ -45,7 +45,7 @@ function temAcessoAUnidade(usuario, unidadeId) {
 // constantes no código das rotas (nunca da requisição), por isso pode ser interpolado.
 const TABELAS_COM_UNIDADE = new Set([
   'lancamentos', 'boletos', 'contas_fixas', 'faltas', 'funcionarios', 'manutencoes_terceiros',
-  'produtos_vencidos', 'trocas_plantao', 'consumos_plantao', 'revpar_registros', 'suites_config',
+  'produtos_vencidos', 'trocas_plantao', 'consumos_plantao', 'revpar_registros', 'suites_config', 'fechamentos_turno',
 ]);
 function exigirAcessoAoRegistro(tabela) {
   if (!TABELAS_COM_UNIDADE.has(tabela)) throw new Error(`Tabela não permitida em exigirAcessoAoRegistro: ${tabela}`);

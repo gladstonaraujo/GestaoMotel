@@ -46,6 +46,7 @@ app.use('/api/usuarios', require('./routes/usuarios'));
 app.use('/api/lancamentos', require('./routes/lancamentos'));
 app.use('/api/boletos', require('./routes/boletos'));
 app.use('/api/contas-fixas', require('./routes/contasFixas'));
+app.use('/api/fechamentos-turno', require('./routes/fechamentosTurno'));
 app.use('/api/funcionarios', require('./routes/funcionarios'));
 app.use('/api/faltas', require('./routes/faltas'));
 app.use('/api/trocas', require('./routes/trocas'));
