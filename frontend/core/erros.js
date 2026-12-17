@@ -49,7 +49,7 @@ function protegido(fn, nome){
  'abrirLightbox','fecharLightbox','diaMenos','dataBr','nomeUnidade','nomeCategoria','unidadesDoUsuario','rotuloPapel',
  'temaAtual','aplicarTema','alternarTema',
  'entrar','sair','iniciarApp','atualizarCabecalho','abrir','unidadeAtual','dataAtual',
- 'diasPeriodo','listaDatas','filtrar','desenhar','diasDoMes','graficoTendenciaSvg','desenharTendenciaProjecao','barras','desenharPainel','desenharFinancas','desenharConfiguracao','abrirCompra','desenharFechamentoDeTurno','fecharTurno','reabrirTurno','abrirNovoLancamento','fecharNovoLancamento','mudarAbaFinancas','abrirPagamento','confirmarPagamento','atualizarDicaCategoria','mudarTipo',
+ 'diasPeriodo','listaDatas','filtrar','desenhar','diasDoMes','graficoTendenciaSvg','desenharTendenciaProjecao','barras','desenharPainel','desenharFinancas','desenharConfiguracao','abrirCompra','desenharFechamentoDeTurno','fecharTurno','reabrirTurno','abrirNovoLancamento','fecharNovoLancamento','mudarAbaFinancas','abrirPagamento','abrirNovaConta','fecharNovaConta','mudarModoConta','anexarFotoConta','removerFotoConta','salvarNovaConta','confirmarPagamento','atualizarDicaCategoria','mudarTipo',
  'atualizarVisibilidadeModoDespesa','mudarModoDespesa','ajustarParcelaAtualLancar','recalcularValorParcelaLancar',
  'salvarLancamento','definirDataLancar','limparCamposLancamento','desenharLancar','desenharExtrato','desenharComprovantes','diasEntre',
  'calcularAlertas','irParaLancamento','desenharAlertas','montarChecklistVistoria','marcarItemVistoria',

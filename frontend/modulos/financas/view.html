@@ -25,6 +25,7 @@
       <div class="fin-bloco-topo">
         <h3 id="fin-t-pagar">A pagar</h3>
         <span class="fin-bloco-apoio" id="fin-pagar-total"></span>
+        <button type="button" class="btn-mini btn-nova-conta oculto" data-click="abrirNovaConta()">+ Adicionar conta</button>
       </div>
       <div class="fin-faixas" id="fin-faixas"></div>
       <p class="fin-aviso" id="fin-aviso" role="status" aria-live="polite"></p>
@@ -153,11 +154,62 @@
           <option value="">Todos</option><option value="boleto">Boletos e Pix</option><option value="despesa">Despesas</option>
         </select></div>
       <span class="fin-bloco-apoio" id="fin-pagar-completo-total"></span>
+      <button type="button" class="btn-salvar btn-nova-conta oculto" data-click="abrirNovaConta()">+ Adicionar conta</button>
     </div>
     <ul class="fin-agenda" id="fin-agenda-completa"></ul>
   </div>
 </section>
 
+
+<div id="modal-conta" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="conta-titulo" data-click="if(event.target===this) fecharNovaConta()">
+  <div class="modal-caixa dialogo-pagar dialogo-conta">
+    <header class="pag-topo">
+      <div>
+        <span class="pag-origem" id="conta-unidade"></span>
+        <h3 id="conta-titulo">Adicionar conta a pagar</h3>
+      </div>
+      <button type="button" class="pag-fechar" data-click="fecharNovaConta()" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <div class="escolha-tipo conta-modo" role="group" aria-label="Tipo de conta">
+      <button type="button" id="conta-modo-boleto" class="on-e" data-click="mudarModoConta('boleto')">Boleto ou Pix</button>
+      <button type="button" id="conta-modo-despesa" data-click="mudarModoConta('despesa')">Despesa</button>
+    </div>
+    <p class="pag-efeito" id="conta-dica"></p>
+
+    <div class="conta-campos">
+      <div class="conta-campo-largo"><label for="conta-descricao">Descrição</label>
+        <input type="text" id="conta-descricao" maxlength="200" autocomplete="off" placeholder="ex.: conta de energia de outubro"></div>
+      <div><label for="conta-tipo">Tipo</label><select id="conta-tipo"></select></div>
+      <div id="conta-bloco-competencia" class="oculto"><label for="conta-competencia">Competência (mês)</label>
+        <input type="month" id="conta-competencia"></div>
+      <div><label for="conta-valor">Valor (R$)</label>
+        <input type="number" id="conta-valor" step="0.01" min="0" inputmode="decimal" placeholder="0,00"></div>
+      <div><label for="conta-vencimento">Vencimento</label>
+        <input type="date" id="conta-vencimento"></div>
+      <div id="conta-bloco-codigo" class="conta-campo-largo"><label for="conta-codigo">Código de barras / linha digitável (opcional)</label>
+        <input type="text" id="conta-codigo" autocomplete="off"></div>
+      <div id="conta-bloco-pix" class="conta-campo-largo"><label for="conta-pix">Pix copia e cola (opcional)</label>
+        <input type="text" id="conta-pix" autocomplete="off"></div>
+      <div class="conta-campo-largo"><label>Foto da guia ou do boleto (opcional)</label>
+        <div class="campo-foto">
+          <button type="button" class="btn-anexar" data-click="document.getElementById('conta-foto').click()">Anexar foto</button>
+          <input type="file" id="conta-foto" accept="image/*" capture="environment" data-change="anexarFotoConta(this)">
+          <span id="conta-foto-nome" class="sem-foto-txt">Nenhuma foto anexada</span>
+          <button type="button" class="btn-remover-foto oculto" id="conta-foto-remover" data-click="removerFotoConta()">remover</button>
+        </div></div>
+    </div>
+    <p class="pag-erro" id="conta-erro" role="alert"></p>
+    <footer class="pag-rodape">
+      <span class="pag-acoes">
+        <button type="button" class="btn-cancelar" data-click="fecharNovaConta()">Cancelar</button>
+        <button type="button" class="btn-salvar" id="conta-salvar" data-click="salvarNovaConta()">Salvar conta</button>
+      </span>
+    </footer>
+  </div>
+</div>
 
 <div id="modal-pagar" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="pag-titulo" data-click="if(event.target===this) fecharPagamento()">
   <div class="modal-caixa dialogo-pagar">

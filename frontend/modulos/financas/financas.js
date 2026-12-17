@@ -68,6 +68,8 @@ function linhaRazaoFinanceira(rotulo, valor, {sinal='', forte=false, classe=''}=
 function desenharFinancas(){
   aplicarAbaFinancas();
   desenharAtalhosFinancas();
+  const podeAdicionar=usuarioEhGestor() && unidadeAtual()!==TODAS_UNIDADES;
+  document.querySelectorAll('#tela-financas .btn-nova-conta').forEach(b=>b.classList.toggle('oculto',!podeAdicionar));
   const unidade = unidadeAtual();
   const datas = listaDatas();
   const atual = resumoFinanceiroDoPeriodo(unidade, datas);
@@ -597,4 +599,108 @@ function desenharAtalhosFinancas(){
   document.getElementById('fin-mais').classList.toggle('oculto', !disponiveis.length);
   document.getElementById('fin-mais-lista').innerHTML=disponiveis.map(t=>
     `<button class="fin-atalho" data-click="abrir('${t.id}')"><span>${esc(AppModulos.telas[t.id].nome)}</span><small>${esc(t.desc)}</small></button>`).join('');
+}
+
+/* ---------- Adicionar conta a pagar ---------- */
+// Boleto/Pix e despesa são criados pelas mesmas rotas das telas de origem (/boletos e /contas-fixas).
+let modoNovaConta='boleto';
+let fotoNovaConta=null;
+
+function abrirNovaConta(modo){
+  if(!usuarioEhGestor() || unidadeAtual()===TODAS_UNIDADES) return;
+  ['conta-descricao','conta-valor','conta-vencimento','conta-competencia','conta-codigo','conta-pix'].forEach(id=>{ document.getElementById(id).value=''; });
+  removerFotoConta();
+  document.getElementById('conta-erro').textContent='';
+  document.getElementById('conta-unidade').textContent=nomeUnidade(unidadeAtual());
+  document.getElementById('conta-salvar').disabled=false;
+  mudarModoConta(modo==='despesa'?'despesa':'boleto');
+  const modal=document.getElementById('modal-conta');
+  modal.classList.remove('saindo','oculto');
+  document.addEventListener('keydown',teclaNovaConta);
+  setTimeout(()=>document.getElementById('conta-descricao').focus(),50);
+}
+
+function teclaNovaConta(e){ if(e.key==='Escape') fecharNovaConta(); }
+
+function fecharNovaConta(){
+  const modal=document.getElementById('modal-conta');
+  if(!modal || modal.classList.contains('oculto')) return;
+  document.removeEventListener('keydown',teclaNovaConta);
+  modal.classList.add('saindo');
+  setTimeout(()=>{ modal.classList.add('oculto'); modal.classList.remove('saindo'); },150);
+}
+
+function mudarModoConta(modo){
+  modoNovaConta=modo;
+  const ehBoleto=modo==='boleto';
+  document.getElementById('conta-modo-boleto').className=ehBoleto?'on-e':'';
+  document.getElementById('conta-modo-despesa').className=ehBoleto?'':'on-e';
+  document.getElementById('conta-dica').textContent=ehBoleto
+    ? 'Ao pagar, a saída entra no caixa do plantão em andamento.'
+    : 'Folha, FGTS, energia, impostos… Ao pagar, não entra no caixa do dia: conta só no Resultado.';
+  document.getElementById('conta-bloco-competencia').classList.toggle('oculto',ehBoleto);
+  document.getElementById('conta-bloco-codigo').classList.toggle('oculto',!ehBoleto);
+  document.getElementById('conta-bloco-pix').classList.toggle('oculto',!ehBoleto);
+  const tipos=ehBoleto
+    ? TIPOS_BOLETO.map(t=>({id:t.id,nome:t.nome}))
+    : AppEstado.dados.tiposDespesa.filter(t=>t.ativo).map(t=>({id:t.id,nome:t.nome}));
+  document.getElementById('conta-tipo').innerHTML=tipos.map(t=>`<option value="${esc(t.id)}">${esc(t.nome)}</option>`).join('');
+  document.getElementById('conta-erro').textContent='';
+}
+
+function anexarFotoConta(input){
+  const arq=input.files && input.files[0];
+  if(!arq) return;
+  const leitor=new FileReader();
+  leitor.onload=e=>{
+    fotoNovaConta={dataUrl:e.target.result, nome:arq.name};
+    document.getElementById('conta-foto-nome').textContent=arq.name;
+    document.getElementById('conta-foto-remover').classList.remove('oculto');
+  };
+  leitor.readAsDataURL(arq);
+}
+
+function removerFotoConta(){
+  fotoNovaConta=null;
+  const input=document.getElementById('conta-foto');
+  if(input) input.value='';
+  document.getElementById('conta-foto-nome').textContent='Nenhuma foto anexada';
+  document.getElementById('conta-foto-remover').classList.add('oculto');
+}
+
+async function salvarNovaConta(){
+  const erro=document.getElementById('conta-erro');
+  const descricao=document.getElementById('conta-descricao').value.trim();
+  const valor=parseFloat(document.getElementById('conta-valor').value);
+  const vencimento=document.getElementById('conta-vencimento').value;
+  const tipo=document.getElementById('conta-tipo').value;
+  if(!descricao || !valor || valor<=0 || !vencimento || !tipo){
+    erro.textContent='Preencha descrição, tipo, valor e vencimento.';
+    return;
+  }
+  const botao=document.getElementById('conta-salvar');
+  botao.disabled=true;
+  try{
+    const foto=fotoNovaConta ? await enviarFoto(fotoNovaConta.dataUrl) : null;
+    if(modoNovaConta==='boleto'){
+      await api('/boletos',{method:'POST',body:JSON.stringify({
+        unidade_id:unidadeAtual(), descricao, valor, vencimento, tipo, foto_url:foto,
+        codigo_barras:document.getElementById('conta-codigo').value.trim()||null,
+        pix_copia_cola:document.getElementById('conta-pix').value.trim()||null
+      })});
+      await recarregarBoletos();
+    }else{
+      const competencia=document.getElementById('conta-competencia').value;
+      await api('/contas-fixas',{method:'POST',body:JSON.stringify({
+        unidade_id:unidadeAtual(), tipo, competencia:competencia?competencia+'-01':null, descricao, valor, vencimento, foto_url:foto
+      })});
+      await recarregarContasFixas();
+    }
+  }catch(e){
+    erro.textContent=e.message;
+    botao.disabled=false;
+    return;
+  }
+  fecharNovaConta();
+  desenharFinancas();
 }
