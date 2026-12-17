@@ -1,0 +1,195 @@
+<section id="tela-financas" class="oculto">
+  <div class="fin-abas" role="tablist" aria-label="Seções de Finanças">
+    <button role="tab" id="fin-aba-resumo" class="fin-aba" aria-selected="true" aria-controls="fin-painel-resumo" data-click="mudarAbaFinancas('resumo')">Resumo</button>
+    <button role="tab" id="fin-aba-pagar" class="fin-aba" aria-selected="false" tabindex="-1" aria-controls="fin-painel-pagar" data-click="mudarAbaFinancas('pagar')">A pagar</button>
+    <button role="tab" id="fin-aba-movimentos" class="fin-aba" aria-selected="false" tabindex="-1" aria-controls="fin-painel-movimentos" data-click="mudarAbaFinancas('movimentos')">Movimentos</button>
+    <button role="tab" id="fin-aba-compras" class="fin-aba" aria-selected="false" tabindex="-1" aria-controls="fin-painel-compras" data-click="mudarAbaFinancas('compras')">Compras</button>
+    <button role="tab" id="fin-aba-turno" class="fin-aba" aria-selected="false" tabindex="-1" aria-controls="fin-painel-turno" data-click="mudarAbaFinancas('turno')">Fechamento</button>
+  </div>
+  <p class="fin-contexto" id="fin-contexto"></p>
+
+  <div id="fin-painel-resumo" role="tabpanel" aria-labelledby="fin-aba-resumo">
+
+  <div class="fin-hero">
+    <div class="fin-resultado">
+      <span class="fin-rotulo">Resultado do período</span>
+      <strong class="fin-numeral num" id="fin-resultado">—</strong>
+      <div class="fin-variacao" id="fin-variacao"></div>
+      <p class="fin-nota">Caixa do dia a dia menos as despesas pagas fora do caixa (folha, FGTS, energia, impostos…).</p>
+    </div>
+    <dl class="fin-razao" id="fin-razao"></dl>
+  </div>
+
+  <div class="fin-colunas">
+    <section class="fin-bloco" aria-labelledby="fin-t-pagar">
+      <div class="fin-bloco-topo">
+        <h3 id="fin-t-pagar">A pagar</h3>
+        <span class="fin-bloco-apoio" id="fin-pagar-total"></span>
+      </div>
+      <div class="fin-faixas" id="fin-faixas"></div>
+      <p class="fin-aviso" id="fin-aviso" role="status" aria-live="polite"></p>
+      <ul class="fin-agenda" id="fin-agenda"></ul>
+      <p class="fin-central oculto" id="fin-central"></p>
+    </section>
+
+    <section class="fin-bloco" aria-labelledby="fin-t-saidas">
+      <div class="fin-bloco-topo">
+        <h3 id="fin-t-saidas">Para onde foi o caixa</h3>
+        <span class="fin-bloco-apoio" id="fin-saidas-total"></span>
+      </div>
+      <div id="fin-saidas"></div>
+    </section>
+  </div>
+
+  <nav class="fin-mais" id="fin-mais" aria-labelledby="fin-t-mais">
+    <h3 id="fin-t-mais">Mais em Finanças</h3>
+    <div class="fin-mais-lista" id="fin-mais-lista"></div>
+  </nav>
+  </div>
+
+  <div id="fin-painel-movimentos" class="oculto" role="tabpanel" aria-labelledby="fin-aba-movimentos">
+    <div class="fin-filtros">
+      <div class="fin-filtro"><label for="fin-m-tipo">Tipo</label>
+        <select id="fin-m-tipo" data-change="desenharMovimentosFinancas()">
+          <option value="">Entradas e saídas</option><option value="entrada">Só entradas</option><option value="saida">Só saídas</option>
+        </select></div>
+      <div class="fin-filtro"><label for="fin-m-categoria">Categoria</label>
+        <select id="fin-m-categoria" data-change="desenharMovimentosFinancas()"></select></div>
+      <div class="fin-filtro fin-filtro-busca"><label for="fin-m-busca">Buscar na descrição</label>
+        <input type="search" id="fin-m-busca" placeholder="ex.: sabonete" autocomplete="off" data-input="desenharMovimentosFinancas()"></div>
+    </div>
+    <p class="fin-mov-resumo" id="fin-mov-resumo" aria-live="polite"></p>
+    <div class="fin-tabela-rolagem">
+      <table class="dados">
+        <thead><tr>
+          <th>Data</th><th>Turno</th><th>Categoria</th><th>Descrição</th><th>Lançado por</th><th>Foto</th><th class="n">Valor</th><th class="n">Ações</th>
+        </tr></thead>
+        <tbody id="fin-mov-tabela"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="fin-painel-compras" class="oculto" role="tabpanel" aria-labelledby="fin-aba-compras">
+    <h3 class="fin-compras-pergunta">O que você está registrando?</h3>
+    <div class="fin-tipos" id="fin-compras-tipos"></div>
+
+    <section class="fin-compras-bloco" aria-labelledby="fin-t-andamento">
+      <div class="fin-bloco-topo"><h3 id="fin-t-andamento">Compras parceladas em andamento</h3></div>
+      <div id="fin-compras-andamento"></div>
+    </section>
+
+    <section class="fin-compras-bloco" aria-labelledby="fin-t-recentes">
+      <div class="fin-bloco-topo"><h3 id="fin-t-recentes">Registradas recentemente</h3><span class="fin-bloco-apoio" id="fin-compras-contagem"></span></div>
+      <div class="fin-tabela-rolagem">
+        <table class="dados">
+          <thead><tr><th>Tipo</th><th>Descrição</th><th>Data</th><th class="n">Valor desta unidade</th><th class="n">Situação</th></tr></thead>
+          <tbody id="fin-compras-tabela"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="fin-painel-turno" class="oculto" role="tabpanel" aria-labelledby="fin-aba-turno">
+    <div class="fin-filtros">
+      <div class="fin-filtro"><label for="fin-t-turno">Turno</label>
+        <select id="fin-t-turno" data-change="desenharFechamentoDeTurno()">
+          <option value="dia">Dia — 08:00 às 20:00</option>
+          <option value="noite">Noite — 20:00 às 08:00</option>
+        </select></div>
+      <p class="fin-contexto fin-turno-contexto" id="fin-turno-contexto"></p>
+    </div>
+
+    <div class="fin-hero">
+      <div class="fin-resultado">
+        <span class="fin-rotulo" id="fin-turno-rotulo">Esperado em caixa</span>
+        <strong class="fin-numeral num" id="fin-turno-esperado">—</strong>
+        <div class="fin-variacao" id="fin-turno-status"></div>
+        <p class="fin-nota">Dinheiro que deveria estar no caixa físico: fundo de caixa mais entradas em dinheiro, menos saídas que não foram Pix.</p>
+      </div>
+      <dl class="fin-razao" id="fin-turno-razao"></dl>
+    </div>
+
+    <p class="fin-turno-aviso oculto" id="fin-turno-aviso"></p>
+
+    <form class="fin-turno-form" id="fin-turno-form" data-submit="fecharTurno()" autocomplete="off">
+      <h3>Conferência do dinheiro</h3>
+      <div class="form-linha">
+        <div><label for="fin-t-contado">Dinheiro contado (R$)</label>
+          <input type="number" id="fin-t-contado" min="0" step="0.01" placeholder="0,00" inputmode="decimal" data-input="atualizarConferenciaTurno()"></div>
+        <div><label for="fin-t-fundo">Fundo de caixa / troco (R$)</label>
+          <input type="number" id="fin-t-fundo" min="0" step="0.01" placeholder="0,00" inputmode="decimal" data-input="atualizarConferenciaTurno()"></div>
+      </div>
+      <div class="form-linha">
+        <div class="u-coluna-inteira"><label for="fin-t-obs">Observação (opcional)</label>
+          <input id="fin-t-obs" maxlength="500" placeholder="ex.: sangria às 22h, troco deixado para o próximo turno"></div>
+      </div>
+      <div class="acoes-form">
+        <button type="submit" class="btn-salvar" id="fin-turno-fechar">Fechar turno</button>
+        <span class="fin-msg" id="fin-turno-msg" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+
+    <div class="fin-turno-fechado oculto" id="fin-turno-fechado"></div>
+
+    <section class="fin-compras-bloco" aria-labelledby="fin-t-historico">
+      <div class="fin-bloco-topo"><h3 id="fin-t-historico">Últimos fechamentos</h3></div>
+      <div class="fin-tabela-rolagem">
+        <table class="dados">
+          <thead><tr><th>Plantão</th><th>Turno</th><th class="n">Esperado</th><th class="n">Contado</th><th class="n">Diferença</th><th>Fechado por</th></tr></thead>
+          <tbody id="fin-turno-historico"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="fin-painel-pagar" class="oculto" role="tabpanel" aria-labelledby="fin-aba-pagar">
+    <div class="fin-filtros">
+      <div class="fin-filtro"><label for="fin-f-faixa">Vencimento</label>
+        <select id="fin-f-faixa" data-change="desenharAPagarCompleto()">
+          <option value="">Todos</option><option value="vencido">Vencido</option><option value="semana">Próximos 7 dias</option><option value="depois">Depois</option>
+        </select></div>
+      <div class="fin-filtro"><label for="fin-f-tipo">Tipo</label>
+        <select id="fin-f-tipo" data-change="desenharAPagarCompleto()">
+          <option value="">Todos</option><option value="boleto">Boletos e Pix</option><option value="despesa">Despesas</option>
+        </select></div>
+      <span class="fin-bloco-apoio" id="fin-pagar-completo-total"></span>
+    </div>
+    <ul class="fin-agenda" id="fin-agenda-completa"></ul>
+  </div>
+</section>
+
+
+<div id="modal-pagar" class="modal-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="pag-titulo" data-click="if(event.target===this) fecharPagamento()">
+  <div class="modal-caixa dialogo-pagar">
+    <header class="pag-topo">
+      <div>
+        <span class="pag-origem" id="pag-origem"></span>
+        <h3 id="pag-titulo"></h3>
+      </div>
+      <button type="button" class="pag-fechar" data-click="fecharPagamento()" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <div class="pag-valor num" id="pag-valor"></div>
+    <dl class="pag-fatos" id="pag-fatos"></dl>
+
+    <div class="pag-forma" id="pag-forma-bloco">
+      <label for="pag-forma">Como foi pago</label>
+      <select id="pag-forma">
+        <option value="pix">Pix / transferência (não mexe no caixa físico)</option>
+        <option value="dinheiro">Dinheiro (sai do caixa físico deste plantão)</option>
+      </select>
+    </div>
+    <p class="pag-efeito" id="pag-efeito"></p>
+    <p class="pag-erro" id="pag-erro" role="alert"></p>
+
+    <footer class="pag-rodape">
+      <button type="button" class="fin-link" id="pag-origem-link" data-click="irParaOrigemPagamento()">Abrir na tela de origem</button>
+      <span class="pag-acoes">
+        <button type="button" class="btn-cancelar" id="pag-copiar" data-click="copiarCodigoPagamento()">Copiar código</button>
+        <button type="button" class="btn-salvar" id="pag-confirmar" data-click="confirmarPagamento()">Marcar como pago</button>
+      </span>
+    </footer>
+  </div>
+</div>

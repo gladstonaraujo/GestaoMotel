@@ -545,4 +545,37 @@ function registrarExclusao(tipo, descricao, unidade){
   });
 }
 
+/* =========== FECHAMENTO DE TURNO =========== */
+function fechamentoTurnoApiParaLocal(row){
+  return {
+    id: row.id,
+    unidade: row.unidade_id,
+    data: row.data,
+    turno: row.turno,
+    fundo: parseFloat(row.fundo_caixa),
+    entradasDinheiro: parseFloat(row.entradas_dinheiro),
+    saidasDinheiro: parseFloat(row.saidas_dinheiro),
+    esperado: parseFloat(row.esperado),
+    contado: parseFloat(row.contado),
+    diferenca: parseFloat(row.diferenca),
+    obs: row.observacao,
+    por: row.fechado_por_nome || '',
+    criadoEm: row.criado_em,
+  };
+}
 
+async function recarregarFechamentosTurno(){
+  if(!usuario || (usuario.papel!=='admin' && usuario.papel!=='gerente')) return;
+  const ids = unidadesDoUsuario();
+  // Os fechamentos são um recurso à parte: se não carregarem (ex.: banco sem a migração desta
+  // tabela), o resto da Finanças continua funcionando e só a aba Fechamento avisa.
+  try{
+    const listas = await Promise.all(ids.map(id => api('/fechamentos-turno?unidade_id='+encodeURIComponent(id))));
+    AppEstado.dados.fechamentosTurno = listas.flat().map(fechamentoTurnoApiParaLocal);
+    AppEstado.ui.fechamentosIndisponivel = false;
+  }catch(erro){
+    if(erro?.message?.includes('Sessão expirada')) throw erro;
+    AppEstado.dados.fechamentosTurno = [];
+    AppEstado.ui.fechamentosIndisponivel = true;
+  }
+}

@@ -1,0 +1,600 @@
+/* Finanças — visão consolidada. Só lê dados já carregados pelo núcleo (api.js). */
+
+const FIN_JANELA_SEMANA = 7;
+
+// O servidor grava o pagamento de despesa com a data do calendário, mas o período da tela segue o
+// plantão (de madrugada, o plantão em andamento ainda é o do dia anterior). Se o período termina
+// no plantão em andamento, o pagamento feito agora também conta — senão o Resultado não reagiria.
+function despesasPagasNoPeriodo(unidade, datas){
+  const inicio = datas[0];
+  let fim = datas[datas.length-1];
+  if(fim===dataDoPlantao() && hoje()>fim) fim = hoje();
+  return AppEstado.dados.contasFixas.filter(c => {
+    if(c.unidade!==unidade || c.status!=='pago' || !c.dataPagamento) return false;
+    const pago = String(c.dataPagamento).slice(0,10);
+    return pago>=inicio && pago<=fim;
+  });
+}
+
+function resumoFinanceiroDoPeriodo(unidade, datas){
+  const caixa = indicadoresDoPeriodo(unidade, datas);
+  const despesas = somar(despesasPagasNoPeriodo(unidade, datas));
+  return {
+    entradas: caixa.entradas, saidas: caixa.saidas, caixa: caixa.saldo,
+    despesas, resultado: caixa.saldo - despesas
+  };
+}
+
+// Tudo que ainda falta pagar na unidade, de qualquer origem, em uma lista só.
+function itensAPagar(unidade){
+  const d = AppEstado.dados;
+  const boletos = d.boletos.filter(b => b.unidade===unidade && b.status==='pendente').map(b => ({
+    chave:'b'+b.id, id:b.id, tipo:'boleto', origem:'Boleto/Pix', descricao:b.descricao, valor:b.valor, vencimento:b.vencimento, destino:'boletos', unidade:b.unidade, codigo:b.pixCopiaCola||b.codigoBarras||'', rotuloCodigo:b.pixCopiaCola?'Código Pix':'Código de barras'
+  }));
+  const contas = d.contasFixas.filter(c => c.unidade===unidade && c.status==='pendente').map(c => ({
+    chave:'c'+c.id, id:c.id, tipo:'despesa', origem:nomeTipoConta(c.tipo), descricao:c.descricao, valor:c.valor, vencimento:c.vencimento, destino:'impostos', unidade:c.unidade, codigo:'', rotuloCodigo:''
+  }));
+  return [...boletos, ...contas].sort((a,b) => a.vencimento<b.vencimento ? -1 : a.vencimento>b.vencimento ? 1 : 0);
+}
+
+function faixasDeVencimento(itens){
+  const hojeStr = hoje(), limite = deslocarData(hojeStr, FIN_JANELA_SEMANA);
+  const faixas = [
+    {id:'vencido', nome:'Vencido', itens:[]},
+    {id:'semana', nome:'Próximos 7 dias', itens:[]},
+    {id:'depois', nome:'Depois', itens:[]}
+  ];
+  for(const item of itens){
+    (item.vencimento<hojeStr ? faixas[0] : item.vencimento<=limite ? faixas[1] : faixas[2]).itens.push(item);
+  }
+  return faixas;
+}
+
+function diasParaVencer(vencimento){
+  const dias = Math.round((new Date(vencimento+'T12:00:00') - new Date(hoje()+'T12:00:00')) / 86400000);
+  if(dias<0) return `há ${-dias} ${dias===-1?'dia':'dias'}`;
+  if(dias===0) return 'hoje';
+  if(dias===1) return 'amanhã';
+  return `em ${dias} dias`;
+}
+
+function linhaRazaoFinanceira(rotulo, valor, {sinal='', forte=false, classe=''}={}){
+  return `<div class="fin-razao-linha${forte?' forte':''}">
+    <dt>${sinal?`<span class="fin-sinal" aria-hidden="true">${sinal}</span>`:''}${rotulo}</dt>
+    <dd class="num ${classe}">${fmt(valor)}</dd>
+  </div>`;
+}
+
+function desenharFinancas(){
+  aplicarAbaFinancas();
+  desenharAtalhosFinancas();
+  const unidade = unidadeAtual();
+  const datas = listaDatas();
+  const atual = resumoFinanceiroDoPeriodo(unidade, datas);
+  const anterior = resumoFinanceiroDoPeriodo(unidade, datas.map(d => deslocarData(d, -datas.length)));
+
+  const periodo = datas.length>1 ? `${dataBr(datas[0])} a ${dataBr(datas[datas.length-1])}` : dataBr(datas[0]);
+  document.getElementById('fin-contexto').textContent = `${nomeUnidade(unidade)} · ${periodo}`;
+
+  const resultado = document.getElementById('fin-resultado');
+  resultado.textContent = fmt(atual.resultado);
+  resultado.classList.toggle('negativo', atual.resultado<0);
+  document.getElementById('fin-variacao').innerHTML =
+    variacaoKpi(atual.resultado, anterior.resultado, true) + (anterior.resultado!==0 ? '<span class="fin-apoio">contra o período anterior</span>' : '');
+
+  document.getElementById('fin-razao').innerHTML =
+    linhaRazaoFinanceira('Entradas', atual.entradas, {classe:'verde'}) +
+    linhaRazaoFinanceira('Saídas do caixa', atual.saidas, {sinal:'−', classe:'vermelho'}) +
+    linhaRazaoFinanceira('Caixa', atual.caixa, {forte:true, classe:atual.caixa<0?'vermelho':''}) +
+    linhaRazaoFinanceira('Despesas pagas fora do caixa', atual.despesas, {sinal:'−', classe:'vermelho'}) +
+    linhaRazaoFinanceira('Resultado', atual.resultado, {forte:true, classe:atual.resultado<0?'vermelho':''});
+
+  desenharAPagarFinancas(unidade);
+  desenharSaidasFinancas(unidade, datas);
+  desenharAPagarCompleto();
+  desenharMovimentosFinancas();
+  desenharComprasFinancas();
+  desenharFechamentoDeTurno();
+}
+
+function desenharAPagarFinancas(unidade){
+  const itens = itensAPagar(unidade);
+  const faixas = faixasDeVencimento(itens);
+  document.getElementById('fin-pagar-total').textContent =
+    itens.length ? `${itens.length} ${itens.length===1?'conta':'contas'} · ${fmt(somar(itens))}` : '';
+
+  document.getElementById('fin-faixas').innerHTML = faixas.map(f => `
+    <div class="fin-faixa ${f.id}${f.itens.length?'':' vazia'}">
+      <span class="fin-faixa-nome">${f.nome}</span>
+      <strong class="num">${fmt(somar(f.itens))}</strong>
+      <small>${f.itens.length} ${f.itens.length===1?'conta':'contas'}</small>
+    </div>`).join('');
+
+  const proximos = itens.slice(0, 6);
+  document.getElementById('fin-agenda').innerHTML = proximos.length
+    ? proximos.map(linhaDaAgenda).join('')
+    : '<li class="fin-vazio">Nada a pagar nesta unidade. Boletos e despesas pendentes aparecem aqui.</li>';
+
+  // boletos da central que o diretor ainda não distribuiu para as unidades
+  const central = usuario.papel==='admin' ? AppEstado.dados.boletosAdmin.filter(b => b.status!=='lancado_completo') : [];
+  const aviso = document.getElementById('fin-central');
+  aviso.classList.toggle('oculto', !central.length);
+  if(central.length){
+    aviso.innerHTML = `<button class="fin-link" data-click="abrir('boletos-admin')">${central.length} ${central.length===1?'boleto da central':'boletos da central'} ainda sem lançar em todas as unidades · ${fmt(somar(central))}</button>`;
+  }
+}
+
+function desenharSaidasFinancas(unidade, datas){
+  const saidas = filtrar({unidade, datas}).filter(l => l.tipo==='saida');
+  const total = somar(saidas);
+  const porCategoria = SAIDAS
+    .map(c => ({nome:c.nome, valor:somar(saidas.filter(l => l.categoria===c.id))}))
+    .filter(c => c.valor>0)
+    .sort((a,b) => b.valor-a.valor)
+    .slice(0, 6);
+  document.getElementById('fin-saidas-total').textContent = total>0 ? fmt(total) : '';
+  document.getElementById('fin-saidas').innerHTML = barras(porCategoria, porCategoria[0]?.valor || 0, 's');
+}
+
+/* ---------- Fluxo único de pagamento ---------- */
+let pagamentoEmAndamento=null;
+
+function pagamentoPodeConfirmar(){
+  return usuario.papel==='admin' || usuario.papel==='gerente';
+}
+
+function abrirPagamento(chave){
+  const item=itensAPagar(unidadeAtual()).find(i=>i.chave===chave);
+  if(!item) return;
+  pagamentoEmAndamento=item;
+  const atrasado=item.vencimento<hoje();
+  document.getElementById('pag-origem').textContent=item.origem;
+  document.getElementById('pag-titulo').textContent=item.descricao;
+  document.getElementById('pag-valor').textContent=fmt(item.valor);
+  document.getElementById('pag-fatos').innerHTML=
+    `<div><dt>Vencimento</dt><dd class="${atrasado?'atrasado':''}">${dataBr(item.vencimento)} · ${diasParaVencer(item.vencimento)}</dd></div>
+     <div><dt>Unidade</dt><dd>${esc(nomeUnidade(item.unidade))}</dd></div>`;
+  const ehBoleto=item.tipo==='boleto';
+  document.getElementById('pag-forma-bloco').classList.toggle('oculto', !ehBoleto||!pagamentoPodeConfirmar());
+  document.getElementById('pag-forma').value='pix';
+  document.getElementById('pag-efeito').textContent=ehBoleto
+    ? 'Ao confirmar, a saída entra no caixa do plantão em andamento.'
+    : 'Despesa não entra no caixa do dia: o pagamento passa a contar no Resultado do período.';
+  document.getElementById('pag-copiar').classList.toggle('oculto', !item.codigo);
+  document.getElementById('pag-confirmar').classList.toggle('oculto', !pagamentoPodeConfirmar());
+  document.getElementById('pag-confirmar').disabled=false;
+  document.getElementById('pag-erro').textContent='';
+  const modal=document.getElementById('modal-pagar');
+  modal.classList.remove('saindo','oculto');
+  document.addEventListener('keydown',teclaPagamento);
+  setTimeout(()=>document.getElementById(pagamentoPodeConfirmar()?'pag-confirmar':'pag-copiar')?.focus(),50);
+}
+
+function fecharPagamento(){
+  const modal=document.getElementById('modal-pagar');
+  if(!modal || modal.classList.contains('oculto')) return;
+  document.removeEventListener('keydown',teclaPagamento);
+  modal.classList.add('saindo');
+  setTimeout(()=>{ modal.classList.add('oculto'); pagamentoEmAndamento=null; },150);
+}
+
+function teclaPagamento(e){ if(e.key==='Escape') fecharPagamento(); }
+
+function irParaOrigemPagamento(){
+  const destino=pagamentoEmAndamento?.destino;
+  fecharPagamento();
+  if(destino) abrir(destino);
+}
+
+async function copiarCodigoPagamento(){
+  const item=pagamentoEmAndamento;
+  if(!item?.codigo) return;
+  const botao=document.getElementById('pag-copiar');
+  try{
+    await navigator.clipboard.writeText(item.codigo);
+    botao.textContent=item.rotuloCodigo+' copiado';
+  }catch(e){
+    await pedirValor('Copie manualmente:', item.codigo);
+  }
+  setTimeout(()=>{ botao.textContent='Copiar código'; },2000);
+}
+
+async function confirmarPagamento(){
+  const item=pagamentoEmAndamento;
+  if(!item || !pagamentoPodeConfirmar()) return;
+  const botao=document.getElementById('pag-confirmar');
+  const erro=document.getElementById('pag-erro');
+  botao.disabled=true;
+  erro.textContent='';
+  try{
+    if(item.tipo==='boleto'){
+      await api('/boletos/'+item.id+'/marcar-pago',{method:'POST',body:JSON.stringify({forma_pagamento:document.getElementById('pag-forma').value})});
+      await Promise.all([recarregarBoletos(),recarregarLancamentos()]);
+    }else{
+      await api('/contas-fixas/'+item.id+'/marcar-pago',{method:'POST',body:JSON.stringify({})});
+      await recarregarContasFixas();
+    }
+  }catch(e){
+    erro.textContent=e.message;
+    botao.disabled=false;
+    return;
+  }
+  fecharPagamento();
+  desenharFinancas();
+  const aviso=document.getElementById('fin-aviso');
+  aviso.textContent=`Pago: ${item.descricao} · ${fmt(item.valor)}`;
+  setTimeout(()=>{ if(aviso.textContent.startsWith('Pago:')) aviso.textContent=''; },6000);
+}
+
+/* ---------- Abas internas e lista completa ---------- */
+const ABAS_FINANCAS=['resumo','pagar','movimentos','compras','turno'];
+
+function abaFinancasDaRota(){
+  const consulta=new URLSearchParams(location.hash.split('?')[1]||'');
+  return ABAS_FINANCAS.includes(consulta.get('aba')) ? consulta.get('aba') : 'resumo';
+}
+
+function aplicarAbaFinancas(){
+  const nome=AppEstado.ui.abaFinancas || abaFinancasDaRota();
+  AppEstado.ui.abaFinancas=nome;
+  for(const n of ABAS_FINANCAS){
+    const aba=document.getElementById('fin-aba-'+n);
+    aba.setAttribute('aria-selected',String(n===nome));
+    aba.tabIndex=n===nome?0:-1;
+    document.getElementById('fin-painel-'+n).classList.toggle('oculto',n!==nome);
+  }
+  // o período só vale para o Resumo; a lista de contas a pagar mostra tudo que está em aberto
+  document.getElementById('fin-contexto').classList.toggle('oculto',nome==='pagar' || nome==='turno');
+}
+
+function mudarAbaFinancas(nome){
+  if(!ABAS_FINANCAS.includes(nome)) return;
+  AppEstado.ui.abaFinancas=nome;
+  history.replaceState(null,'',nome==='resumo' ? '#/financas' : '#/financas?aba='+nome);
+  aplicarAbaFinancas();
+}
+
+function linhaDaAgenda(i){
+  const atrasado = i.vencimento < hoje();
+  return `<li>
+    <button class="fin-agenda-item" data-click="abrirPagamento('${escArg(i.chave)}')" aria-haspopup="dialog">
+      <span class="fin-agenda-data${atrasado?' atrasado':''}"><b>${dataBr(i.vencimento).slice(0,5)}</b><small>${diasParaVencer(i.vencimento)}</small></span>
+      <span class="fin-agenda-desc"><b>${esc(i.descricao)}</b><small>${esc(i.origem)}</small></span>
+      <span class="fin-agenda-valor num">${fmt(i.valor)}</span>
+    </button>
+  </li>`;
+}
+
+function desenharAPagarCompleto(){
+  const faixa=document.getElementById('fin-f-faixa').value;
+  const tipo=document.getElementById('fin-f-tipo').value;
+  let itens=itensAPagar(unidadeAtual());
+  if(tipo) itens=itens.filter(i=>i.tipo===tipo);
+  if(faixa) itens=faixasDeVencimento(itens).find(f=>f.id===faixa).itens;
+  document.getElementById('fin-pagar-completo-total').textContent=
+    itens.length ? `${itens.length} ${itens.length===1?'conta':'contas'} · ${fmt(somar(itens))}` : '';
+  document.getElementById('fin-agenda-completa').innerHTML = itens.length
+    ? itens.map(linhaDaAgenda).join('')
+    : '<li class="fin-vazio">Nenhuma conta com esses filtros.</li>';
+}
+
+/* ---------- Movimentos do período ---------- */
+const FIN_MAX_LINHAS=200;
+
+function prepararFiltroCategoriaMovimentos(){
+  const campo=document.getElementById('fin-m-categoria');
+  if(campo.options.length) return;
+  campo.innerHTML='<option value="">Todas</option>'
+    + '<optgroup label="Entradas">'+ENTRADAS.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')+'</optgroup>'
+    + '<optgroup label="Saídas">'+SAIDAS.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')+'</optgroup>';
+}
+
+function desenharMovimentosFinancas(){
+  prepararFiltroCategoriaMovimentos();
+  const unidade=unidadeAtual(), datas=listaDatas();
+  const tipo=document.getElementById('fin-m-tipo').value;
+  const categoria=document.getElementById('fin-m-categoria').value;
+  const busca=document.getElementById('fin-m-busca').value.trim().toLowerCase();
+
+  const movs=filtrar({unidade,datas})
+    .filter(l=>(!tipo||l.tipo===tipo) && (!categoria||l.categoria===categoria) && (!busca||(l.obs||'').toLowerCase().includes(busca)))
+    .sort((a,b)=> a.data!==b.data ? (a.data<b.data?1:-1) : String(b.criadoEm||'').localeCompare(String(a.criadoEm||'')));
+
+  const entradas=somar(movs.filter(l=>l.tipo==='entrada')), saidas=somar(movs.filter(l=>l.tipo==='saida'));
+  document.getElementById('fin-mov-resumo').innerHTML = movs.length
+    ? `<strong>${movs.length}</strong> ${movs.length===1?'lançamento':'lançamentos'} · entradas <span class="num verde">${fmt(entradas)}</span> · saídas <span class="num vermelho">${fmt(saidas)}</span>${movs.length>FIN_MAX_LINHAS?` · mostrando os ${FIN_MAX_LINHAS} mais recentes`:''}`
+    : '';
+
+  const podeApagar=temPermissaoFinanceira(usuario,'excluir_lancamentos');
+  const podeEditar=temPermissaoFinanceira(usuario,'editar_valores');
+  document.getElementById('fin-mov-tabela').innerHTML = movs.length ? movs.slice(0,FIN_MAX_LINHAS).map(l=>{
+    const i=AppEstado.dados.lancamentos.indexOf(l);
+    const legenda=`${nomeCategoria(l.categoria)} · ${dataBr(l.data)} · ${fmt(l.valor)}`;
+    const alterada=l.dataAlterada ? `<span class="aviso-editado" title="Registrado em ${dataBr(l.registradoEm)}">data alterada</span>` : '';
+    const rateio=l.rateio ? `<div class="sub-boleto">Parte de uma nota rateada de ${fmt(l.rateio.valorTotal)}.</div>` : '';
+    return `<tr>
+      <td>${dataBr(l.data).slice(0,5)}</td>
+      <td><span class="selo ${l.turno}">${l.turno==='dia'?'Dia':'Noite'}</span></td>
+      <td>${esc(nomeCategoria(l.categoria))}</td>
+      <td>${esc(l.obs||'—')}${rateio}</td>
+      <td>${esc(l.por==='sistema'?'—':l.por)}${alterada}</td>
+      <td>${l.foto?`<img class="miniatura-tab" src="${esc(l.foto)}" alt="Comprovante" data-click="abrirLightbox('${escArg(l.foto)}','${escArg(legenda)}')">`:'<span class="tracinho">—</span>'}</td>
+      <td class="n num ${l.tipo==='entrada'?'verde':'vermelho'}">${l.tipo==='saida'?'−':''}${fmt(l.valor)}</td>
+      <td class="n">${podeEditar?`<button class="btn-mini" data-click="editarValorLancamento(${i})">Editar</button>`:''}${podeApagar?` <button class="btn-mini" data-click="apagar(${i})">Excluir</button>`:''}${!podeEditar&&!podeApagar?'—':''}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="8" class="vazio">Nenhum lançamento com esses filtros neste período. Use "Novo lançamento" para registrar.</td></tr>';
+}
+
+/* ---------- Compras: um ponto de entrada para cada tipo de compra ---------- */
+function tiposDeCompraDisponiveis(){
+  const abas=abasDoUsuario(usuario);
+  const gestor=usuarioEhGestor();
+  const podeLancar=abas.includes('lancar');
+  return [
+    {id:'parcelada', nome:'Compra parcelada', desc:'Lance a parcela paga. Ela também entra como saída do caixa.', pode:gestor && abas.includes('fechamento')},
+    {id:'nota', nome:'Nota fiscal da rede', desc:'Divide o valor da nota entre as unidades que você escolher.', pode:usuario.papel==='admin'},
+    {id:'rateada', nome:'Nota rateada', desc:'Registra só a parte desta unidade em uma nota dividida.', pode:usuario.papel==='gerente' && podeLancar},
+    {id:'conjunta', nome:'Boleto de compra conjunta', desc:'Um boleto dividido entre unidades, que aparece em A pagar.', pode:gestor && abas.includes('boletos')},
+    {id:'boleto', nome:'Boleto avulso', desc:'Cadastre um boleto para esta unidade, a pagar ou já pago.', pode:gestor && podeLancar}
+  ].filter(tipo=>tipo.pode);
+}
+
+function desenharTiposDeCompra(){
+  const tipos=tiposDeCompraDisponiveis();
+  document.getElementById('fin-compras-tipos').innerHTML = tipos.length
+    ? tipos.map(t=>`<button class="fin-tipo" data-click="abrirCompra('${t.id}')" aria-haspopup="dialog"><span>${esc(t.nome)}</span><small>${esc(t.desc)}</small></button>`).join('')
+    : '<p class="fin-vazio">Seu acesso não inclui o registro de compras.</p>';
+}
+
+async function abrirCompra(tipo){
+  if(!tiposDeCompraDisponiveis().some(t=>t.id===tipo)) return;
+  const unidade=nomeUnidade(unidadeAtual());
+  if(unidadeAtual()===TODAS_UNIDADES){ avisar('Escolha uma unidade na barra superior.'); return; }
+
+  if(tipo==='boleto' || tipo==='rateada'){
+    const boleto=tipo==='boleto';
+    return abrirNovoLancamento({
+      titulo: boleto ? 'Cadastrar boleto' : 'Nota rateada',
+      contexto: boleto ? `${unidade} · fica em "A pagar" até ser pago` : `${unidade} · só a parte desta unidade entra no caixa`,
+      aoAbrir: ()=>{
+        mudarTipo('saida');
+        document.getElementById('f-modo-despesa').value = boleto ? 'boleto' : 'rateada';
+        mudarModoDespesa();
+      }
+    });
+  }
+
+  const formularios={
+    parcelada:{titulo:'Compra parcelada', contexto:`${unidade} · a parcela paga entra como saída do caixa`, seletor:'#tela-fechamento .form-lanc', foco:'fp-descricao',
+      aoAbrir:()=>{ limitarDataFechamento(); ajustarParcelaAtual(); document.getElementById('msg-parcela').textContent=''; }},
+    nota:{titulo:'Nota fiscal da rede', contexto:'O valor é dividido entre as unidades marcadas', seletor:'#tela-notas-fiscais .form-lanc', foco:'fnf-descricao',
+      aoAbrir:()=>{ montarUnidadesNotaFiscal(); document.getElementById('msg-nota-fiscal').textContent=''; }},
+    conjunta:{titulo:'Boleto de compra conjunta', contexto:'Um boleto por unidade, todos ligados à mesma compra', seletor:'#tela-boletos .form-lanc', foco:'fb-descricao',
+      aoAbrir:()=>{ montarFormCompraConjunta(); document.getElementById('msg-boleto').textContent=''; }}
+  }[tipo];
+  abrirGaveta({titulo:formularios.titulo, contexto:formularios.contexto, elemento:document.querySelector(formularios.seletor), focoId:formularios.foco, aoAbrir:formularios.aoAbrir});
+}
+
+function comprasRegistradas(unidade){
+  const d=AppEstado.dados;
+  const doCaixa=d.lancamentos.filter(l=>l.unidade===unidade).flatMap(l=>{
+    if(l.categoria==='parcelado' && l.compraParcelada)
+      return [{tipo:'Parcelada', descricao:`${l.compraParcelada.descricao} · parcela ${l.compraParcelada.parcelaAtual}/${l.compraParcelada.totalParcelas}`, data:l.data, rotuloData:dataBr(l.data), valor:l.valor, situacao:'Lançada'}];
+    if(l.categoria==='notas_fiscais')
+      return [{tipo:'Nota fiscal', descricao:l.obs||'—', data:l.data, rotuloData:dataBr(l.data), valor:l.valor, situacao:'Lançada'}];
+    if(l.rateio)
+      return [{tipo:'Nota rateada', descricao:l.obs||'—', data:l.data, rotuloData:dataBr(l.data), valor:l.valor, situacao:'Lançada'}];
+    return [];
+  });
+  const conjuntas=d.boletos.filter(b=>b.unidade===unidade && b.compraConjuntaId).map(b=>({
+    tipo:'Compra conjunta', descricao:b.descricao, data:b.vencimento, rotuloData:'vence '+dataBr(b.vencimento).slice(0,5), valor:b.valor,
+    situacao:b.status==='pago'?'Pago':'A pagar'
+  }));
+  return [...doCaixa,...conjuntas].sort((a,b)=>a.data<b.data?1:a.data>b.data?-1:0);
+}
+
+function desenharComprasFinancas(){
+  desenharTiposDeCompra();
+  const unidade=unidadeAtual();
+
+  // reaproveita os cartões de progresso que o Caixa já monta para as parceladas
+  desenharFechamento();
+  const progresso=document.getElementById('lista-compras-parceladas').innerHTML;
+  document.getElementById('fin-compras-andamento').innerHTML=progresso;
+
+  const lista=comprasRegistradas(unidade);
+  document.getElementById('fin-compras-contagem').textContent = lista.length>15 ? 'mostrando as 15 mais recentes' : '';
+  document.getElementById('fin-compras-tabela').innerHTML = lista.length
+    ? lista.slice(0,15).map(c=>`<tr>
+        <td><span class="fin-etiqueta">${esc(c.tipo)}</span></td>
+        <td>${esc(c.descricao)}</td>
+        <td>${esc(c.rotuloData)}</td>
+        <td class="n num">${fmt(c.valor)}</td>
+        <td class="n">${esc(c.situacao)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="5" class="vazio">Nenhuma compra registrada para esta unidade ainda.</td></tr>';
+}
+
+/* ---------- Fechamento de turno: conferência do dinheiro em caixa ---------- */
+function dinheiroDoTurno(unidade, data, turno){
+  const movs=filtrar({unidade, datas:[data]}).filter(l=>l.turno===turno);
+  const entradas=movs.filter(l=>l.tipo==='entrada'), saidas=movs.filter(l=>l.tipo==='saida');
+  const saidasDinheiro=somarSaidasEmDinheiro(saidas);
+  return {
+    entradasDinheiro: somar(entradas.filter(l=>l.categoria==='dinheiro')),
+    saidasDinheiro,
+    cartoes: somar(entradas.filter(l=>l.categoria==='debito' || l.categoria==='credito')),
+    pix: somar(entradas.filter(l=>l.categoria==='pix')),
+    saidasPix: somar(saidas) - saidasDinheiro
+  };
+}
+
+function turnoAindaNaoComecou(data, turno){
+  return data>dataDoPlantao() || (data===dataDoPlantao() && turno==='noite' && turnoAtual()==='dia');
+}
+
+function textoDiferenca(diferenca){
+  const d=Math.round(diferenca*100)/100;
+  if(d===0) return {classe:'bateu', texto:'O caixa bateu'};
+  return d<0 ? {classe:'faltou', texto:`Faltaram ${fmt(-d)}`} : {classe:'sobrou', texto:`Sobraram ${fmt(d)}`};
+}
+
+function fechamentoDoTurno(unidade, data, turno){
+  return AppEstado.dados.fechamentosTurno.find(f=>f.unidade===unidade && f.data===data && f.turno===turno);
+}
+
+function desenharFechamentoDeTurno(){
+  const campoTurno=document.getElementById('fin-t-turno');
+  if(!AppEstado.ui.turnoFechamentoIniciado){ campoTurno.value=turnoAtual(); AppEstado.ui.turnoFechamentoIniciado=true; }
+  const unidade=unidadeAtual(), data=dataAtual(), turno=campoTurno.value;
+
+  // trocou de unidade, data ou turno: a conferência começa em branco
+  const chave=`${unidade}|${data}|${turno}`;
+  if(AppEstado.ui.chaveFechamento!==chave){
+    AppEstado.ui.chaveFechamento=chave;
+    for(const id of ['fin-t-contado','fin-t-fundo','fin-t-obs']) document.getElementById(id).value='';
+    document.getElementById('fin-turno-msg').textContent='';
+  }
+  document.getElementById('fin-turno-contexto').textContent=`${nomeUnidade(unidade)} · plantão de ${dataBr(data)} · troque a data na barra superior`;
+
+  const fechado=fechamentoDoTurno(unidade,data,turno);
+  const indisponivel=!!AppEstado.ui.fechamentosIndisponivel;
+  const futuro=!indisponivel && turnoAindaNaoComecou(data,turno);
+  const aviso=document.getElementById('fin-turno-aviso');
+  aviso.classList.toggle('oculto',!futuro && !indisponivel);
+  aviso.textContent = indisponivel
+    ? 'O fechamento de turno não está disponível agora: o servidor não conseguiu consultar os fechamentos. Se acabou de atualizar o sistema, confira se a migração 2026-12-17-fechamentos-turno.sql foi aplicada no banco.'
+    : futuro ? 'Esse turno ainda não começou, então não há o que fechar.' : '';
+  document.getElementById('fin-turno-form').classList.toggle('oculto', !!fechado || futuro || indisponivel);
+  document.getElementById('fin-turno-fechado').classList.toggle('oculto', !fechado);
+
+  if(fechado) desenharTurnoFechado(fechado, unidade, data, turno);
+  else atualizarConferenciaTurno();
+
+  const historico=AppEstado.dados.fechamentosTurno.filter(f=>f.unidade===unidade)
+    .sort((a,b)=> a.data!==b.data ? (a.data<b.data?1:-1) : (a.turno<b.turno?1:-1)).slice(0,10);
+  document.getElementById('fin-turno-historico').innerHTML = historico.length ? historico.map(f=>{
+    const dif=textoDiferenca(f.diferenca);
+    return `<tr>
+      <td>${dataBr(f.data)}</td>
+      <td><span class="selo ${f.turno}">${f.turno==='dia'?'Dia':'Noite'}</span></td>
+      <td class="n num">${fmt(f.esperado)}</td>
+      <td class="n num">${fmt(f.contado)}</td>
+      <td class="n num fin-dif ${dif.classe}">${f.diferenca>0?'+':''}${fmt(f.diferenca)}</td>
+      <td>${esc(f.por||'—')}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="6" class="vazio">Nenhum turno fechado nesta unidade ainda.</td></tr>';
+}
+
+// Números do turno em aberto, recalculados a cada tecla (contado e fundo mudam o esperado e a diferença).
+function atualizarConferenciaTurno(){
+  const unidade=unidadeAtual(), data=dataAtual(), turno=document.getElementById('fin-t-turno').value;
+  if(fechamentoDoTurno(unidade,data,turno)) return;
+  const d=dinheiroDoTurno(unidade,data,turno);
+  const fundo=parseFloat(document.getElementById('fin-t-fundo').value)||0;
+  const contadoTexto=document.getElementById('fin-t-contado').value;
+  const esperado=fundo+d.entradasDinheiro-d.saidasDinheiro;
+
+  document.getElementById('fin-turno-rotulo').textContent='Esperado em caixa';
+  document.getElementById('fin-turno-esperado').textContent=fmt(esperado);
+  document.getElementById('fin-turno-razao').innerHTML=
+    linhaRazaoFinanceira('Fundo de caixa', fundo) +
+    linhaRazaoFinanceira('Entradas em dinheiro', d.entradasDinheiro, {sinal:'+', classe:'verde'}) +
+    linhaRazaoFinanceira('Saídas em dinheiro', d.saidasDinheiro, {sinal:'−', classe:'vermelho'}) +
+    linhaRazaoFinanceira('Esperado em caixa', esperado, {forte:true}) +
+    linhaRazaoFinanceira('Cartões a receber', d.cartoes) +
+    linhaRazaoFinanceira('Entradas por Pix', d.pix);
+
+  const status=document.getElementById('fin-turno-status');
+  if(contadoTexto===''){ status.innerHTML='<span class="fin-apoio">Conte o dinheiro e informe abaixo para ver a diferença.</span>'; return; }
+  const dif=textoDiferenca((parseFloat(contadoTexto)||0)-esperado);
+  status.innerHTML=`<span class="fin-dif ${dif.classe}">${dif.texto}</span>`;
+}
+
+function desenharTurnoFechado(f, unidade, data, turno){
+  const dif=textoDiferenca(f.diferenca);
+  document.getElementById('fin-turno-rotulo').textContent='Esperado em caixa';
+  document.getElementById('fin-turno-esperado').textContent=fmt(f.esperado);
+  document.getElementById('fin-turno-status').innerHTML=`<span class="fin-dif ${dif.classe}">${dif.texto}</span><span class="fin-apoio">contado ${fmt(f.contado)}</span>`;
+  const d=dinheiroDoTurno(unidade,data,turno);
+  document.getElementById('fin-turno-razao').innerHTML=
+    linhaRazaoFinanceira('Fundo de caixa', f.fundo) +
+    linhaRazaoFinanceira('Entradas em dinheiro', f.entradasDinheiro, {sinal:'+', classe:'verde'}) +
+    linhaRazaoFinanceira('Saídas em dinheiro', f.saidasDinheiro, {sinal:'−', classe:'vermelho'}) +
+    linhaRazaoFinanceira('Esperado em caixa', f.esperado, {forte:true}) +
+    linhaRazaoFinanceira('Contado', f.contado, {forte:true});
+
+  // lançamentos criados depois de fechar mudam o esperado sem refazer a conferência
+  const depois=filtrar({unidade,datas:[data]}).filter(l=>l.turno===turno && l.criadoEm && l.criadoEm>f.criadoEm).length;
+  const mudou=Math.abs((f.fundo+d.entradasDinheiro-d.saidasDinheiro)-f.esperado)>0.004;
+  const quando=f.criadoEm ? new Date(f.criadoEm).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}) : '';
+  const reabrir=usuario.papel==='admin' ? `<button type="button" class="btn-cancelar" data-click="reabrirTurno('${escArg(f.id)}')">Reabrir turno</button>` : '';
+  document.getElementById('fin-turno-fechado').innerHTML=`
+    <h3>Turno fechado</h3>
+    <p>Fechado por <strong>${esc(f.por||'—')}</strong> em ${esc(quando)}.${f.obs?` Observação: ${esc(f.obs)}`:''}</p>
+    ${depois||mudou ? `<p class="fin-turno-alerta">Há ${depois||'novos'} lançamento(s) feito(s) depois do fechamento, e o esperado em caixa hoje seria ${fmt(f.fundo+d.entradasDinheiro-d.saidasDinheiro)}. ${usuario.papel==='admin'?'Reabra o turno para refazer a conferência.':'Peça ao diretor para reabrir o turno, se precisar refazer a conferência.'}</p>` : ''}
+    ${reabrir}`;
+}
+
+async function fecharTurno(){
+  const unidade=unidadeAtual(), data=dataAtual(), turno=document.getElementById('fin-t-turno').value;
+  const msg=document.getElementById('fin-turno-msg');
+  const botao=document.getElementById('fin-turno-fechar');
+  const contadoTexto=document.getElementById('fin-t-contado').value;
+  msg.className='fin-msg';
+  if(contadoTexto===''){ msg.classList.add('erro'); msg.textContent='Informe o dinheiro contado.'; return; }
+
+  const d=dinheiroDoTurno(unidade,data,turno);
+  const fundo=parseFloat(document.getElementById('fin-t-fundo').value)||0;
+  const dif=textoDiferenca((parseFloat(contadoTexto)||0)-(fundo+d.entradasDinheiro-d.saidasDinheiro));
+  if(dif.classe!=='bateu' && !await confirmarAcao(`${dif.texto}. Fechar o turno mesmo assim? Depois de fechado, só o diretor consegue reabrir.`)) return;
+
+  botao.disabled=true;
+  try{
+    await api('/fechamentos-turno',{method:'POST',body:JSON.stringify({
+      unidade_id:unidade, data, turno,
+      contado:parseFloat(contadoTexto), fundo_caixa:fundo,
+      observacao:document.getElementById('fin-t-obs').value.trim()
+    })});
+    await recarregarFechamentosTurno();
+  }catch(e){
+    msg.classList.add('erro');
+    msg.textContent=e.message;
+    botao.disabled=false;
+    return;
+  }
+  botao.disabled=false;
+  desenharFechamentoDeTurno();
+}
+
+async function reabrirTurno(id){
+  if(usuario.papel!=='admin') return;
+  if(!await confirmarAcao('Reabrir este turno? O fechamento será apagado (fica no histórico de exclusões) e a conferência precisa ser refeita.')) return;
+  try{
+    await api('/fechamentos-turno/'+encodeURIComponent(id),{method:'DELETE'});
+    await recarregarFechamentosTurno();
+  }catch(e){
+    avisar(e.message);
+    return;
+  }
+  AppEstado.ui.chaveFechamento='';
+  desenharFechamentoDeTurno();
+}
+
+/* ---------- Telas que a Finanças reúne ---------- */
+const TELAS_DA_FINANCAS=[
+  {id:'impostos', desc:'Folha, FGTS, energia e impostos: cadastro, pagamento e tipos.'},
+  {id:'boletos', desc:'Lista completa, código para copiar e exclusão.'},
+  {id:'boletos-admin', desc:'Cadastro central e lançamento nas unidades.'},
+  {id:'notas-fiscais', desc:'Notas lançadas e o rateio por unidade.'},
+  {id:'extrato', desc:'Entradas, saídas e turnos de um dia.'},
+  {id:'comprovantes', desc:'Fotos de notas e comprovantes, por setor.'},
+  {id:'fechamento', desc:'Parcelas lançadas e o que falta pagar.'}
+];
+
+function desenharAtalhosFinancas(){
+  const disponiveis=TELAS_DA_FINANCAS.filter(t=>podeAbrirTela(t.id));
+  document.getElementById('fin-mais').classList.toggle('oculto', !disponiveis.length);
+  document.getElementById('fin-mais-lista').innerHTML=disponiveis.map(t=>
+    `<button class="fin-atalho" data-click="abrir('${t.id}')"><span>${esc(AppModulos.telas[t.id].nome)}</span><small>${esc(t.desc)}</small></button>`).join('');
+}

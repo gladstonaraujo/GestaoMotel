@@ -8,7 +8,7 @@ const bcrypt = require('bcrypt');
 const db = require('./db');
 
 const ABAS_ADMIN = [
-  'painel', 'lancar', 'consumo-plantao', 'vistoria', 'extrato', 'comprovantes', 'boletos',
+  'painel', 'financas', 'lancar', 'consumo-plantao', 'vistoria', 'extrato', 'comprovantes', 'boletos',
   'fechamento', 'impostos', 'funcionarios', 'vencidos', 'produtos', 'revpar', 'manutencao',
   'boletos-admin', 'notas-fiscais', 'relatorio', 'rede',
 ];

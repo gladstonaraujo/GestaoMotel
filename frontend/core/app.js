@@ -28,6 +28,7 @@ async function entrar(){
 document.getElementById('in-senha').addEventListener('keydown',e=>{ if(e.key==='Enter') entrar(); });
 
 function sair(motivo){
+  window.fecharNovoLancamento?.(true);
   alternarMenuUsuario(false);
   usuario=null;
   localStorage.removeItem('token');
@@ -74,10 +75,11 @@ async function iniciarApp(){
   atualizarCabecalho();
   aplicarMenuRecolhido(lerPreferenciaDoMenu());
   document.getElementById('sel-data').value=dataDoPlantao();
-  const ordemPreferida = ['painel','lancar','consumo-plantao','vistoria','extrato','comprovantes','boletos','fechamento','impostos','funcionarios','vencidos','produtos','revpar','manutencao','boletos-admin','notas-fiscais','relatorio','rede'];
+  const ordemPreferida = ['painel','financas','lancar','consumo-plantao','vistoria','extrato','comprovantes','boletos','fechamento','impostos','funcionarios','vencidos','produtos','revpar','manutencao','boletos-admin','notas-fiscais','relatorio','rede'];
   const primeiraAba = ordemPreferida.find(t=>abasDoUsuario(usuario).includes(t)) || 'vistoria';
   const rotaSolicitada=AppModulos.rotaAtual();
-  abrir(podeAbrirTela(rotaSolicitada) ? rotaSolicitada : primeiraAba);
+  const semUnidades = usuario.papel==='admin' && !UNIDADES.length;
+  abrir(semUnidades ? 'configuracao' : (podeAbrirTela(rotaSolicitada) ? rotaSolicitada : primeiraAba));
 }
 
 function atualizarCabecalho(){
@@ -107,6 +109,8 @@ function atualizarCabecalho(){
   const temAba = id => minhasAbas.includes(id);
 
   document.getElementById('aba-painel').classList.toggle('oculto', !temAba('painel'));
+  document.getElementById('aba-financas').classList.toggle('oculto', !temAba('financas'));
+  document.getElementById('btn-novo-lancamento').classList.toggle('oculto', !temAba('lancar') || telaAtual==='lancar');
   document.getElementById('aba-lancar').classList.toggle('oculto', !temAba('lancar'));
   document.getElementById('aba-consumo-plantao').classList.toggle('oculto', !temAba('consumo-plantao'));
   document.getElementById('aba-vistoria').classList.toggle('oculto', !temAba('vistoria'));
@@ -127,18 +131,27 @@ function atualizarCabecalho(){
   document.getElementById('aba-rede').classList.toggle('oculto', !temAba('rede') || ids.length<2);
   // gestão de usuários: sempre exclusiva do administrador geral, não é configurável por aba
   document.getElementById('aba-usuarios').classList.toggle('oculto', usuario.papel!=='admin');
+  document.getElementById('aba-configuracao').classList.toggle('oculto', usuario.papel!=='admin');
   document.getElementById('aba-historico-exclusoes').classList.toggle('oculto', usuario.papel!=='admin');
   // gestão de unidades: só o superadmin (papel a ser criado); o diretor não vê a aba
   document.getElementById('aba-unidades').classList.toggle('oculto', usuario.papel!=='superadmin');
+  // as telas que a Finanças reúne só somem do menu para quem tem a Finanças; para os demais continuam lá
+  document.querySelectorAll('nav.abas [data-filho-de]').forEach(botao=>botao.classList.toggle('menu-filho', podeAbrirTela(botao.dataset.filhoDe)));
   atualizarGruposDoMenu();
 
   // data: só gerente e diretor podem escolher outra data; funcionário e inspetor ficam presos ao
   // dia do plantão em andamento (de madrugada, o plantão da noite ainda é do dia anterior)
+  // Funcionário e inspetor podem voltar até 5 dias (lançamento atrasado), nunca avançar.
   const podeEditarData = usuario.papel==='admin' || usuario.papel==='gerente';
   const campoData=document.getElementById('sel-data');
-  campoData.disabled = !podeEditarData;
-  campoData.classList.toggle('sel-data-travada', !podeEditarData);
-  if(!podeEditarData) campoData.value=dataDoPlantao();
+  campoData.disabled = false;
+  campoData.classList.remove('sel-data-travada');
+  if(podeEditarData){ campoData.removeAttribute('min'); campoData.removeAttribute('max'); }
+  else {
+    campoData.min=deslocarData(dataDoPlantao(), -DIAS_MAX_ATRASO);
+    campoData.max=dataDoPlantao();
+    if(campoData.value<campoData.min || campoData.value>campoData.max) campoData.value=dataDoPlantao();
+  }
   document.getElementById('aviso-data-travada').classList.toggle('oculto', podeEditarData);
   // Esta função pertence ao módulo Caixa, que pode ainda não ter sido carregado.
   window.atualizarVisibilidadeModoDespesa?.();
@@ -148,6 +161,7 @@ function atualizarCabecalho(){
 // "Todas as unidades" só existe no Comparativo da rede. Nas outras telas o seletor precisa ter
 // sempre uma unidade de verdade (lançamento, extrato etc. são por unidade), então a opção é
 // tirada ao sair e o seletor volta para a unidade em que estava antes.
+const DIAS_MAX_ATRASO=5;
 const TODAS_UNIDADES='__todas__';
 function ajustarSeletorUnidadeParaTela(tela){
   const sel=document.getElementById('sel-unidade');
@@ -243,7 +257,7 @@ function atualizarGruposDoMenu(){
     let proximo=rotulo.nextElementSibling;
     let temItemVisivel=false;
     while(proximo && !proximo.classList.contains('grupo-menu')){
-      if(proximo.tagName==='BUTTON' && !proximo.classList.contains('oculto')) temItemVisivel=true;
+      if(proximo.tagName==='BUTTON' && !proximo.classList.contains('oculto') && !proximo.classList.contains('menu-filho')) temItemVisivel=true;
       proximo=proximo.nextElementSibling;
     }
     rotulo.classList.toggle('oculto', !temItemVisivel);
@@ -253,7 +267,7 @@ function atualizarGruposDoMenu(){
 function podeAbrirTela(tela){
   if(!usuario || !AppModulos.telas[tela]) return false;
   if(tela==='unidades') return usuario.papel==='superadmin';
-  if(tela==='usuarios' || tela==='historico-exclusoes') return usuario.papel==='admin';
+  if(tela==='usuarios' || tela==='historico-exclusoes' || tela==='configuracao') return usuario.papel==='admin';
   if(tela==='rede' && unidadesDoUsuario().length<2) return false;
   return abasDoUsuario(usuario).includes(tela);
 }
@@ -264,6 +278,7 @@ function carregadorDeDados(nome){
     boletos: recarregarBoletos,
     boletosAdmin: recarregarBoletosAdmin,
     contasFixas: recarregarContasFixas,
+    fechamentosTurno: recarregarFechamentosTurno,
     notasFiscais: recarregarNotasFiscais,
     funcionarios: recarregarFuncionarios,
     faltas: recarregarFaltas,
@@ -282,6 +297,7 @@ function carregadorDeDados(nome){
 
 function nomesDeDadosDaTela(tela){
   const porTela={
+    financas:['lancamentos','boletos','contasFixas','boletosAdmin','notasFiscais','fechamentosTurno'],
     painel:['lancamentos'], lancar:['lancamentos'], extrato:['lancamentos'],
     comprovantes:['lancamentos','boletos','boletosAdmin','contasFixas'],
     fechamento:['lancamentos'], rede:['lancamentos'],
@@ -290,7 +306,7 @@ function nomesDeDadosDaTela(tela){
     vistoria:['vistorias'], manutencao:['manutencoes'], 'consumo-plantao':['consumoPlantao','produtos'],
     funcionarios:['funcionarios','faltas','trocas'], vencidos:['produtosVencidos','produtos'],
     produtos:['produtos'],
-    revpar:['suites','revpar'], usuarios:['usuarios'],
+    revpar:['suites','revpar'], usuarios:['usuarios'], configuracao:['usuarios','suites','produtos','funcionarios','contasFixas','lancamentos'],
     'historico-exclusoes':['historicoExclusoes']
   };
   return tela==='relatorio'
@@ -324,6 +340,7 @@ async function carregarDadosDaTela(tela){
 
 async function abrir(tela){
   if(!podeAbrirTela(tela)) return;
+  window.fecharNovoLancamento?.(true);
   await carregarModuloDaTela(tela);
   telaAtual=tela;
   Object.keys(AppModulos.telas).forEach(t=>{
@@ -332,13 +349,25 @@ async function abrir(tela){
   });
   const grupo=AppModulos.grupoDaTela(tela);
   document.body.dataset.modulo=grupo ? grupo.id : '';
+  document.body.dataset.tela=tela;
   document.getElementById('titulo-tela').textContent=AppModulos.telas[tela].nome;
-  document.getElementById('trilha-tela').textContent=grupo ? grupo.nome : '';
+  document.getElementById('btn-novo-lancamento').classList.toggle('oculto', !abasDoUsuario(usuario).includes('lancar') || tela==='lancar');
+  // aba aberta dentro de outra (ex.: Despesas dentro de Finanças): a mãe fica marcada no menu e a trilha vira um "voltar"
+  const pai=AppModulos.paiDaTela[tela];
+  const trilha=document.getElementById('trilha-tela');
+  if(pai && podeAbrirTela(pai)){
+    document.getElementById('aba-'+pai)?.classList.add('ativa');
+    trilha.innerHTML=`<button type="button" class="trilha-voltar" data-click="abrir('${pai}')">‹ ${esc(AppModulos.telas[pai].nome)}</button>`;
+  }else{
+    trilha.textContent=grupo ? grupo.nome : '';
+  }
   ajustarSeletorUnidadeParaTela(tela);
+  // em "Lançar" a data fica dentro do formulário, não na barra superior
+  document.getElementById('sel-data').closest('.filtro').classList.toggle('oculto', tela==='lancar');
+  document.getElementById('aviso-data-travada').classList.toggle('oculto', true);
   alternarMenu(false);
   window.scrollTo({top:0});
-  const novaRota='#/'+tela;
-  if(location.hash!==novaRota) history.pushState(null, '', novaRota);
+  if(AppModulos.rotaAtual()!==tela) history.pushState(null, '', '#/'+tela);
   const secao=document.getElementById('tela-'+tela);
   secao?.setAttribute('aria-busy','true');
   try{

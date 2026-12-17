@@ -435,28 +435,29 @@
     <div class="lista-menu">
     <span class="grupo-menu">Visão geral</span>
     <button id="aba-painel" class="ativa" data-click="abrir('painel')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Painel</span></button>
+    <button id="aba-financas" class="oculto" data-click="abrir('financas')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg><span>Finanças</span></button>
     <button id="aba-rede" class="oculto" data-click="abrir('rede')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5l-5.5 5.5M12 11.5l5.5 5.5"/></svg><span>Rede</span></button>
     <button id="aba-relatorio" class="oculto" data-click="abrir('relatorio')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg><span>Relatório</span></button>
-    <span class="grupo-menu">Caixa</span>
+    <span class="grupo-menu">Dia a dia</span>
     <button id="aba-lancar" data-click="abrir('lancar')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Lançar movimento</span></button>
-    <button id="aba-extrato" data-click="abrir('extrato')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Extrato do dia</span></button>
-    <button id="aba-comprovantes" data-click="abrir('comprovantes')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="M21 16l-5-5-8 8"/></svg><span>Comprovantes</span></button>
-    <button id="aba-fechamento" data-click="abrir('fechamento')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg><span>Fechamento</span></button>
-    <span class="grupo-menu">Operação</span>
     <button id="aba-consumo-plantao" data-click="abrir('consumo-plantao')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11a2 2 0 01-2 1.8H8.2a2 2 0 01-2-1.8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><span>Consumo do plantão</span></button>
     <button id="aba-vistoria" data-click="abrir('vistoria')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l2.5 2.5L16 9"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg><span>Vistoria de suítes</span></button>
     <button id="aba-manutencao" data-click="abrir('manutencao')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 005 5L10 21a2.1 2.1 0 01-3-3z"/><path d="M14.5 6.5l3-3 3 3-3 3"/></svg><span>Manutenção</span></button>
     <span class="grupo-menu">Financeiro</span>
-    <button id="aba-boletos" data-click="abrir('boletos')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M8 5v14M12 5v14M15 5v14M19 5v14"/></svg><span>Boletos e Pix</span></button>
-    <button id="aba-impostos" data-click="abrir('impostos')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></svg><span>Despesas</span></button>
-    <button id="aba-boletos-admin" data-click="abrir('boletos-admin')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg><span>Boletos administrativo</span></button>
-    <button id="aba-notas-fiscais" data-click="abrir('notas-fiscais')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18l-2.5-1.7L12 21l-2.5-1.7L7 21z"/><path d="M10 8h4M10 12h4"/></svg><span>Notas fiscais</span></button>
+    <button data-filho-de="financas" id="aba-extrato" data-click="abrir('extrato')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Extrato do dia</span></button>
+    <button data-filho-de="financas" id="aba-comprovantes" data-click="abrir('comprovantes')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="M21 16l-5-5-8 8"/></svg><span>Comprovantes</span></button>
+    <button data-filho-de="financas" id="aba-fechamento" data-click="abrir('fechamento')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg><span>Compras parceladas</span></button>
+    <button data-filho-de="financas" id="aba-boletos" data-click="abrir('boletos')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M8 5v14M12 5v14M15 5v14M19 5v14"/></svg><span>Boletos e Pix</span></button>
+    <button data-filho-de="financas" id="aba-impostos" data-click="abrir('impostos')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></svg><span>Despesas</span></button>
+    <button data-filho-de="financas" id="aba-boletos-admin" data-click="abrir('boletos-admin')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg><span>Boletos administrativo</span></button>
+    <button data-filho-de="financas" id="aba-notas-fiscais" data-click="abrir('notas-fiscais')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18l-2.5-1.7L12 21l-2.5-1.7L7 21z"/><path d="M10 8h4M10 12h4"/></svg><span>Notas fiscais</span></button>
     <span class="grupo-menu">Gestão</span>
     <button id="aba-funcionarios" data-click="abrir('funcionarios')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.8a3.5 3.5 0 010 6.4M18 14a6 6 0 013.5 6"/></svg><span>Funcionários</span></button>
     <button id="aba-vencidos" data-click="abrir('vencidos')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 4.5v9L12 21l-9-4.5v-9z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg><span>Produtos Vencidos</span></button>
     <button id="aba-produtos" data-click="abrir('produtos')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg><span>Produtos</span></button>
     <button id="aba-revpar" data-click="abrir('revpar')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>RevPAR</span></button>
     <span class="grupo-menu">Sistema</span>
+    <button id="aba-configuracao" class="oculto" data-click="abrir('configuracao')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4.5 4.5L19 7"/></svg><span>Primeiros passos</span></button>
     <button id="aba-usuarios" class="oculto" data-click="abrir('usuarios')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Usuários e acessos</span></button>
     <button id="aba-unidades" class="oculto" data-click="abrir('unidades')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12M9 21v-6h6v6"/></svg><span>Unidades</span></button>
     <button id="aba-historico-exclusoes" class="oculto" data-click="abrir('historico-exclusoes')"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Histórico de Exclusões</span></button>
@@ -477,6 +478,9 @@
       <div class="nome-tela" id="titulo-tela">Sistema A2 Pousada</div>
     </div>
     <div class="direita">
+      <button type="button" class="btn-novo-lanc oculto" id="btn-novo-lancamento" data-click="abrirNovoLancamento()" aria-haspopup="dialog">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Novo lançamento</span>
+      </button>
       <div class="menu-usuario" id="menu-usuario">
         <button class="btn-usuario" id="btn-usuario" data-click="alternarMenuUsuario()" aria-haspopup="menu" aria-expanded="false" aria-controls="dropdown-usuario">
           <span class="avatar" id="avatar-usuario" aria-hidden="true"></span>
@@ -532,12 +536,27 @@
       <label for="sel-periodo-ate">Data final</label>
       <input type="date" id="sel-periodo-ate" data-change="desenhar()">
     </div>
-    <span id="aviso-data-travada" class="aviso-data-campo oculto">Só gerente e diretor mudam a data</span>
+    <span id="aviso-data-travada" class="aviso-data-campo oculto">Até 5 dias de atraso</span>
   </div>
 
   <main id="conteudo-modulos"></main>
   </div>
 
+  <div id="gaveta-lancamento" class="gaveta" aria-hidden="true">
+    <div class="gaveta-fundo" data-click="fecharNovoLancamento()"></div>
+    <aside class="gaveta-painel" role="dialog" aria-modal="true" aria-labelledby="gaveta-titulo" tabindex="-1">
+      <header class="gaveta-topo">
+        <div>
+          <h2 id="gaveta-titulo">Novo lançamento</h2>
+          <p id="gaveta-contexto"></p>
+        </div>
+        <button type="button" class="gaveta-fechar" data-click="fecharNovoLancamento()" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div class="gaveta-corpo" id="gaveta-lancamento-corpo"></div>
+    </aside>
+  </div>
   <div class="lightbox" id="lightbox" data-click="if(event.target===this) fecharLightbox()">
     <div class="caixa-lb">
       <img id="lightbox-img" alt="Comprovante ampliado">
@@ -551,7 +570,9 @@
 <script src="core/api.js?v=20261112-2"></script>
 <script src="core/estado.js?v=20261112-2"></script>
 <script src="core/ui.js?v=20261112-2"></script>
+<script src="core/entradas.js?v=20261112-2"></script>
 <script src="core/views.js?v=20261112-2"></script>
+<script src="core/gaveta.js?v=20261112-2"></script>
 <script src="core/app.js?v=20261112-2"></script>
 <script src="core/erros.js?v=20261112-2"></script>
 <script src="core/acoes.js?v=20261112-2"></script>

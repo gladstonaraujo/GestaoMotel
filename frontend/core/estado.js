@@ -10,13 +10,14 @@ const UNIDADES_TODAS = [];
    isso é sempre exclusivo do administrador geral, não é configurável. */
 const TABS_DISPONIVEIS = [
   {id:'painel',       nome:'Painel'},
+  {id:'financas',     nome:'Finanças'},
   {id:'lancar',       nome:'Lançar movimento'},
   {id:'consumo-plantao', nome:'Consumo do Plantão'},
   {id:'vistoria',     nome:'Vistoria de suítes'},
   {id:'extrato',      nome:'Extrato do dia'},
   {id:'comprovantes', nome:'Comprovantes'},
   {id:'boletos',      nome:'Boletos e Pix'},
-  {id:'fechamento',   nome:'Fechamento'},
+  {id:'fechamento',   nome:'Compras parceladas'},
   {id:'impostos',     nome:'Despesas'},
   {id:'funcionarios', nome:'Funcionários'},
   {id:'vencidos',     nome:'Produtos Vencidos'},
@@ -33,13 +34,18 @@ function abasPadraoPorPapel(papel){
   return {
     funcionario: ['lancar','consumo-plantao','vistoria'],
     inspetor:    ['vistoria'],
-    gerente:     ['lancar','consumo-plantao','vistoria','extrato','comprovantes','boletos','fechamento','impostos','funcionarios','vencidos','produtos','revpar','manutencao','rede'],
-    admin:       ['painel','lancar','consumo-plantao','vistoria','extrato','comprovantes','boletos','fechamento','impostos','funcionarios','vencidos','produtos','revpar','manutencao','boletos-admin','notas-fiscais','relatorio','rede']
+    gerente:     ['financas','lancar','consumo-plantao','vistoria','extrato','comprovantes','boletos','fechamento','impostos','funcionarios','vencidos','produtos','revpar','manutencao','rede'],
+    admin:       ['painel','financas','lancar','consumo-plantao','vistoria','extrato','comprovantes','boletos','fechamento','impostos','funcionarios','vencidos','produtos','revpar','manutencao','boletos-admin','notas-fiscais','relatorio','rede']
   }[papel] || [];
 }
 // se o usuário não tiver 'abas' definido explicitamente, cai no padrão do nível dele
 function abasDoUsuario(u){
-  return u.abas || abasPadraoPorPapel(u.papel);
+  const abas = u.abas || abasPadraoPorPapel(u.papel);
+  // Finanças reúne telas financeiras: gestor que já acessa alguma delas passa a vê-la
+  // sem o diretor precisar remarcar as abas de cada usuário.
+  const gestor = u.papel==='admin' || u.papel==='gerente';
+  const temFinanceiro = abas.some(a => ['boletos','impostos','extrato','fechamento','boletos-admin','notas-fiscais'].includes(a));
+  return (gestor && temFinanceiro && !abas.includes('financas')) ? [...abas,'financas'] : abas;
 }
 
 // permissão separada das abas: "pode ver dashboards" (produtos vencidos, faltas e trocas)
@@ -94,7 +100,7 @@ function temPermissaoFinanceira(u, id){
 
 const AppEstado = {
   dados: {
-    usuarios: [], lancamentos: [], boletos: [], contasFixas: [], tiposDespesa: [], funcionarios: [],
+    usuarios: [], lancamentos: [], boletos: [], contasFixas: [], fechamentosTurno: [], tiposDespesa: [], funcionarios: [],
     faltas: [], trocas: [], produtosVencidos: [], produtos: [], suitesConfig: [], revparRegistros: [],
     manutencoes: [], boletosAdmin: [], consumosPlantao: [], historicoExclusoes: [],
     notasFiscais: [], vistorias: [], itensVistoria: [], itensVistoriaRapida: []

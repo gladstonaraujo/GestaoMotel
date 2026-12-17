@@ -767,3 +767,66 @@ table.dados td.n,table.dados th.n{text-align:right;font-variant-numeric:tabular-
   body{background:#fff}
   .painel,.form-lanc{box-shadow:none}
 }
+
+/* ---------- Gaveta "Novo lançamento" e botão do cabeçalho ---------- */
+.btn-novo-lanc{
+  display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 16px 0 12px;border:0;border-radius:99px;
+  background:var(--ink);color:var(--card);font-size:13.5px;font-weight:600;white-space:nowrap;
+  transition:transform .16s cubic-bezier(.23,1,.32,1),background-color .15s ease;
+}
+.btn-novo-lanc .icone{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.btn-novo-lanc:active{transform:scale(.97)}
+.btn-novo-lanc:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){.btn-novo-lanc:hover{background:var(--ink-2)}}
+@media (max-width:640px){.btn-novo-lanc span{display:none}.btn-novo-lanc{padding:0 11px;min-width:38px;justify-content:center}}
+
+.gaveta{position:fixed;inset:0;z-index:70;visibility:hidden;pointer-events:none;transition:visibility 0s linear .28s}
+.gaveta.aberta{visibility:visible;pointer-events:auto;transition-delay:0s}
+.gaveta-fundo{position:absolute;inset:0;background:rgba(16,24,40,.42);opacity:0;transition:opacity .28s ease}
+.gaveta.aberta .gaveta-fundo{opacity:1}
+.gaveta-painel{
+  position:absolute;top:0;right:0;bottom:0;width:min(520px,100vw);display:flex;flex-direction:column;
+  background:var(--card);box-shadow:-18px 0 48px -12px rgba(16,24,40,.28);outline:0;
+  transform:translateX(100%);transition:transform .28s cubic-bezier(.32,.72,0,1);
+}
+.gaveta.aberta .gaveta-painel{transform:none}
+.gaveta-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:22px 24px 16px;border-bottom:1px solid var(--line)}
+.gaveta-topo h2{margin:0;font-size:19px;font-weight:650;letter-spacing:-.02em}
+.gaveta-topo p{margin:4px 0 0;font-size:13px;color:var(--slate)}
+.gaveta-fechar{
+  flex:none;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:var(--raio-sm);
+  background:transparent;color:var(--slate);transition:background-color .15s ease,transform .16s cubic-bezier(.23,1,.32,1);
+}
+.gaveta-fechar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.gaveta-fechar:active{transform:scale(.94)}
+@media (hover:hover) and (pointer:fine){.gaveta-fechar:hover{background:var(--bg-pill);color:var(--ink)}}
+.gaveta-corpo{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:20px 24px 28px}
+body.gaveta-aberta{overflow:hidden}
+
+/* o formulário do Caixa, dentro da gaveta, perde a moldura de cartão e usa uma coluna */
+#gaveta-lancamento .form-lanc-caixa{max-width:none;margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+#gaveta-lancamento .form-lanc-caixa .form-linha-data-lancar{max-width:none}
+#gaveta-lancamento .form-lanc-caixa .form-linha-topo-lancar{grid-template-columns:1fr 1fr}
+#gaveta-lancamento .form-lanc-caixa .form-linha-topo-lancar #col-categoria-lanc{grid-column:1/-1}
+#gaveta-lancamento .form-lanc-caixa .form-linha-valores-lancar{grid-template-columns:1fr}
+@media (max-width:540px){.gaveta-topo{padding:18px 18px 14px}.gaveta-corpo{padding:16px 18px 24px}}
+@media (prefers-reduced-motion:reduce){
+  .gaveta-painel{transform:none;opacity:0;transition:opacity .2s ease}
+  .gaveta.aberta .gaveta-painel{opacity:1}
+}
+
+#gaveta-lancamento .form-lanc{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+#gaveta-lancamento .u-coluna-dupla,#gaveta-lancamento .u-coluna-tripla{grid-column:1/-1}
+
+#gaveta-lancamento .form-lanc > .titulo-form{display:none}
+#gaveta-lancamento .linha-unidade-valor{flex-wrap:nowrap;gap:10px}
+#gaveta-lancamento .linha-unidade-valor label{flex:1;min-width:0}
+#gaveta-lancamento .linha-unidade-valor input[type=number]{width:150px;flex:none}
+
+/* telas que a Finanças reúne não aparecem no menu lateral (continuam abrindo por rota e pela Finanças) */
+nav.abas button.menu-filho{display:none}
+.titulo-tela .trilha-voltar{
+  padding:0;border:0;background:none;font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--acento);cursor:pointer;
+}
+.titulo-tela .trilha-voltar:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:3px}
+@media (hover:hover) and (pointer:fine){.titulo-tela .trilha-voltar:hover{text-decoration:underline;text-underline-offset:3px}}

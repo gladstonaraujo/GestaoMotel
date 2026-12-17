@@ -13,9 +13,17 @@ function carregarRecursoScript(src){
   });
 }
 
+// Módulos que usam funções de outros (ex.: Finanças edita e exclui lançamentos do Caixa).
+const DEPENDENCIAS_DE_MODULO={financas:['caixa','financeiro']};
+
 async function carregarModuloDaTela(tela){
   const modulo=AppModulos.arquivoDaTela(tela);
   if(!modulo) throw new Error(`Módulo da tela ${tela} não encontrado.`);
+  for(const dependencia of DEPENDENCIAS_DE_MODULO[modulo]||[]) await carregarModuloPorNome(dependencia);
+  return carregarModuloPorNome(modulo);
+}
+
+async function carregarModuloPorNome(modulo){
   if(modulosCarregados.has(modulo)) return;
   if(carregamentoDeModulos.has(modulo)) return carregamentoDeModulos.get(modulo);
 
