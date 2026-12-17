@@ -393,7 +393,7 @@ function desenharLancar(){
   const meus=AppEstado.dados.lancamentos.filter(l=>l.por===usuario.nome && l.data>=inicioJanela)
     .sort((x,y)=>String(y.criadoEm||y.data).localeCompare(String(x.criadoEm||x.data)));
   document.getElementById('tab-meus').innerHTML = meus.length ? meus.map(l=>`
-    <tr>
+    <tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('lancamento', ${AppEstado.dados.lancamentos.indexOf(l)})">
       <td>${dataBr(l.data)}</td>
       <td><span class="selo ${l.turno}">${l.turno==='dia'?'Dia':'Noite'}</span></td>
       <td>${nomeCategoria(l.categoria)}</td>
@@ -412,7 +412,7 @@ function desenharLancar(){
     document.getElementById('sub-notas-rateadas').textContent =
       `${nomeUnidade(un)} · ${rateadas.length} nota(s) rateada(s) registrada(s) — mostrando só a parte desta unidade.`;
     document.getElementById('tab-notas-rateadas').innerHTML = rateadas.length ? rateadas.map(l=>`
-      <tr>
+      <tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('lancamento', ${AppEstado.dados.lancamentos.indexOf(l)})">
         <td>${dataBr(l.data)}</td>
         <td>${nomeCategoria(l.categoria)}</td>
         <td>${esc(l.obs||'—')}</td>
@@ -479,7 +479,7 @@ function desenharExtrato(){
     const subRateio = l.rateio
       ? `<div class="sub-boleto">Parte de uma nota rateada de ${fmt(l.rateio.valorTotal)} — só o valor desta unidade entrou no caixa.</div>`
       : '';
-    return `<tr>
+    return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('lancamento', ${i})">
       <td><span class="selo ${l.turno}">${l.turno==='dia'?'Dia':'Noite'}</span></td>
       <td>${nomeCategoria(l.categoria)}</td>
       <td>${esc(l.obs||'—')}${subRateio}</td>
@@ -809,7 +809,7 @@ function desenharFechamento(){
 
   const linhas=parcelasUnidade.slice().sort((a,b)=> a.data<b.data?1:-1).map(l=>{
     const legenda=`${l.compraParcelada.descricao} · parcela ${l.compraParcelada.parcelaAtual}/${l.compraParcelada.totalParcelas} · ${fmt(l.valor)}`;
-    return `<tr>
+    return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('lancamento', ${AppEstado.dados.lancamentos.indexOf(l)})">
       <td>${dataBr(l.data)}</td>
       <td>${esc(l.compraParcelada.descricao)}</td>
       <td>${l.compraParcelada.parcelaAtual} de ${l.compraParcelada.totalParcelas}</td>

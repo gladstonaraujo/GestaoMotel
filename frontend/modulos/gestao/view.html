@@ -1,23 +1,18 @@
 <section id="tela-funcionarios" class="oculto">
-  <header class="pg-topo">
+  <header class="tl-topo">
     <p class="pg-eyebrow" id="eyebrow-funcionarios">Pessoas</p>
     <h2 class="secao">Funcionários</h2>
-    <p class="secao-sub">A equipe da unidade, as faltas e as trocas de plantão. Cadastre a equipe primeiro; faltas e trocas usam esses nomes.</p>
+    <div class="func-agora oculto" id="func-trocas-agora" role="status"></div>
+    <div class="tl-abas" id="tl-funcionarios-abas" role="tablist" aria-label="Seções de funcionários">
+      <button type="button" role="tab" id="tl-funcionarios-aba-equipe" class="tl-aba" data-aba="equipe" aria-selected="true" aria-controls="tl-funcionarios-painel-equipe" data-click="mudarAbaTela('funcionarios','equipe')">Equipe <span class="tl-aba-n" id="n-func-equipe"></span></button>
+      <button type="button" role="tab" id="tl-funcionarios-aba-faltas" class="tl-aba" data-aba="faltas" aria-selected="false" tabindex="-1" aria-controls="tl-funcionarios-painel-faltas" data-click="mudarAbaTela('funcionarios','faltas')">Faltas <span class="tl-aba-n" id="n-func-faltas"></span></button>
+      <button type="button" role="tab" id="tl-funcionarios-aba-trocas" class="tl-aba" data-aba="trocas" aria-selected="false" tabindex="-1" aria-controls="tl-funcionarios-painel-trocas" data-click="mudarAbaTela('funcionarios','trocas')">Trocas de plantão <span class="tl-aba-n" id="n-func-trocas"></span></button>
+      <span class="tl-ind" aria-hidden="true"></span>
+    </div>
   </header>
 
-  <div class="func-trocas-ativas oculto" id="func-trocas-ativas" role="status"></div>
-  <div class="func-faixa oculto" id="func-faixa"></div>
-  <div class="func-atencao oculto" id="func-atencao" role="status"></div>
-
-  <div class="func-abas" id="abas-funcionarios" role="tablist" aria-label="Seções de funcionários">
-    <button type="button" role="tab" id="aba-func-equipe" class="func-aba" aria-selected="true" aria-controls="painel-func-equipe" data-click="mudarAbaFuncionarios('equipe')">Equipe <span class="func-aba-n" id="n-func-equipe"></span></button>
-    <button type="button" role="tab" id="aba-func-faltas" class="func-aba" aria-selected="false" tabindex="-1" aria-controls="painel-func-faltas" data-click="mudarAbaFuncionarios('faltas')">Faltas <span class="func-aba-n" id="n-func-faltas"></span></button>
-    <button type="button" role="tab" id="aba-func-trocas" class="func-aba" aria-selected="false" tabindex="-1" aria-controls="painel-func-trocas" data-click="mudarAbaFuncionarios('trocas')">Trocas de plantão <span class="func-aba-n" id="n-func-trocas"></span></button>
-    <span class="func-abas-ind" id="ind-abas-funcionarios" aria-hidden="true"></span>
-  </div>
-
   <!-- EQUIPE -->
-  <div class="func-painel" id="painel-func-equipe" role="tabpanel" aria-labelledby="aba-func-equipe">
+  <div class="tl-painel" id="tl-funcionarios-painel-equipe" role="tabpanel" aria-labelledby="tl-funcionarios-aba-equipe">
     <div class="func-aniv oculto" id="func-aniv"></div>
     <div class="func-barra">
       <div class="func-busca">
@@ -30,23 +25,31 @@
   </div>
 
   <!-- FALTAS -->
-  <div class="func-painel oculto" id="painel-func-faltas" role="tabpanel" aria-labelledby="aba-func-faltas">
+  <div class="tl-painel oculto" id="tl-funcionarios-painel-faltas" role="tabpanel" aria-labelledby="tl-funcionarios-aba-faltas">
+    <div class="tl-resumo oculto" id="func-faixa" aria-live="polite"></div>
     <div class="func-barra">
-      <p class="func-barra-txt">Registro de ausências, com atestado quando houver.</p>
+      <div class="tl-barra-lista func-barra-info">
+        <p class="secao-sub" id="sub-faltas"></p>
+        <div class="tl-filtro oculto" id="tl-funcionarios-filtro"></div>
+      </div>
       <button type="button" class="btn-salvar" id="btn-nova-falta" data-click="abrirDialogFalta()">Registrar falta</button>
     </div>
     <div class="func-duas-colunas">
-      <div class="func-lista" id="tab-faltas"></div>
+      <div>
+        <div class="func-lista" id="tab-faltas"></div>
+        <div class="tl-mais oculto" id="tl-funcionarios-mais"><button type="button" class="btn-mini" data-click="mostrarMaisTela('funcionarios')">Mostrar mais</button></div>
+      </div>
       <aside class="func-lateral" id="lateral-faltas">
         <h4 class="func-lateral-titulo">Quem mais faltou</h4>
-        <p class="func-lateral-sub">Últimos 30 dias</p>
+        <p class="func-lateral-sub">No período · toque para filtrar</p>
         <div id="ranking-faltas-funcionarios"></div>
       </aside>
     </div>
   </div>
 
   <!-- TROCAS -->
-  <div class="func-painel oculto" id="painel-func-trocas" role="tabpanel" aria-labelledby="aba-func-trocas">
+  <div class="tl-painel oculto" id="tl-funcionarios-painel-trocas" role="tabpanel" aria-labelledby="tl-funcionarios-aba-trocas">
+    <div class="func-trocas-ativas oculto" id="func-trocas-ativas"></div>
     <div class="func-barra">
       <p class="func-barra-txt" id="txt-trocas">Troca entre dois funcionários, dia por dia ou noite por noite.</p>
       <button type="button" class="btn-salvar" id="btn-nova-troca" data-click="abrirDialogTroca()">Registrar troca</button>
@@ -56,104 +59,105 @@
 </section>
 
 <section id="tela-vencidos" class="oculto">
-  <h2 class="secao">Produtos Vencidos</h2>
-  <p class="secao-sub">Registro de produtos vencidos, avariados ou perdidos — separado do movimento do turno.</p>
-
-  <div class="painel u-mb-16">
-    <h3>Dashboard de produtos vencidos</h3>
-    <p class="secao-sub" id="sub-dashboard-vencidos"></p>
-    <div class="kpis" id="grade-stats-vencidos" aria-live="polite"></div>
-    <div class="u-mt-16">
-      <h4 class="titulo-dashboard">Produtos que mais vencem</h4>
-      <div id="ranking-produtos-vencidos"></div>
+  <header class="tl-topo">
+    <h2 class="secao">Produtos Vencidos</h2>
+    <div class="tl-abas" id="tl-vencidos-abas" role="tablist" aria-label="Seções de produtos vencidos">
+      <button type="button" role="tab" id="tl-vencidos-aba-registrar" class="tl-aba" data-aba="registrar" aria-selected="true" aria-controls="tl-vencidos-painel-registrar" data-click="mudarAbaTela('vencidos','registrar')">Registrar</button>
+      <button type="button" role="tab" id="tl-vencidos-aba-registros" class="tl-aba" data-aba="registros" aria-selected="false" tabindex="-1" aria-controls="tl-vencidos-painel-registros" data-click="mudarAbaTela('vencidos','registros')">Registros <span class="tl-aba-n" id="ven-n-registros"></span></button>
+      <button type="button" role="tab" id="tl-vencidos-aba-analise" class="tl-aba oculto" data-aba="analise" aria-selected="false" tabindex="-1" aria-controls="tl-vencidos-painel-analise" data-click="mudarAbaTela('vencidos','analise')">Análise</button>
+      <span class="tl-ind" aria-hidden="true"></span>
     </div>
-  </div>
+  </header>
 
+  <div class="tl-painel" id="tl-vencidos-painel-registrar" role="tabpanel" aria-labelledby="tl-vencidos-aba-registrar">
   <div class="form-lanc">
-    <h3 class="titulo-form">Registrar produto vencido/avariado/perdido</h3>
-    <div class="form-linha">
-      <div>
-        <label for="fv-produto">Produto (digite para buscar)</label>
-        <div class="campo-combo-busca">
-          <input id="fv-produto" list="lista-produtos-vencidos" placeholder="Buscar ou escolher produto..." autocomplete="off">
-          <span class="icone-busca-combo">
-            <svg class="icone" viewBox="0 0 24 24" width="15" height="15"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          </span>
+      <div class="form-linha">
+        <div>
+          <label for="fv-produto">Produto (digite para buscar)</label>
+          <div class="campo-combo-busca">
+            <input id="fv-produto" placeholder="Buscar ou escolher produto..." autocomplete="off">
+            <span class="icone-busca-combo">
+              <svg class="icone" viewBox="0 0 24 24" width="15" height="15"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            </span>
+          </div>
         </div>
-        <datalist id="lista-produtos-vencidos"></datalist>
+        <div>
+          <label for="fv-motivo-tipo">Motivo</label>
+          <select id="fv-motivo-tipo">
+            <option value="vencido">Vencido</option>
+            <option value="avariado">Avariado</option>
+            <option value="perdido">Perdido</option>
+          </select>
+        </div>
       </div>
-      <div>
-        <label for="fv-motivo-tipo">Motivo</label>
-        <select id="fv-motivo-tipo">
-          <option value="vencido">Vencido</option>
-          <option value="avariado">Avariado</option>
-          <option value="perdido">Perdido</option>
-        </select>
+      <div class="form-linha">
+        <div>
+          <label for="fv-quantidade">Quantidade</label>
+          <input type="number" id="fv-quantidade" min="1" step="1" value="1">
+        </div>
+        <div>
+          <label for="fv-validade">Data de validade</label>
+          <input type="date" id="fv-validade">
+        </div>
+        <div>
+          <label for="fv-prejuizo">Valor do prejuízo (R$, opcional)</label>
+          <input type="number" id="fv-prejuizo" min="0" step="0.01" placeholder="0,00">
+        </div>
       </div>
-    </div>
-    <div class="form-linha">
-      <div>
-        <label for="fv-quantidade">Quantidade</label>
-        <input type="number" id="fv-quantidade" min="1" step="1" value="1">
-      </div>
-      <div>
-        <label for="fv-validade">Data de validade</label>
-        <input type="date" id="fv-validade">
-      </div>
-      <div>
-        <label for="fv-prejuizo">Valor do prejuízo (R$, opcional)</label>
-        <input type="number" id="fv-prejuizo" min="0" step="0.01" placeholder="0,00">
-      </div>
-    </div>
-    <div class="form-linha">
-      <div class="u-coluna-inteira">
-        <label>Foto (opcional)</label>
-        <div class="campo-foto">
-          <button type="button" class="btn-anexar" data-click="document.getElementById('fv-foto-vencido').click()">Anexar foto</button>
-          <input type="file" id="fv-foto-vencido" accept="image/*" capture="environment" data-change="prevejaFotoVencido(this)">
-          <span id="previa-foto-vencido-vazia" class="sem-foto-txt">Nenhuma foto anexada</span>
-          <div id="previa-foto-vencido" class="previa-foto oculto">
-            <img id="previa-foto-vencido-img" alt="">
-            <span class="nome-arq" id="previa-foto-vencido-nome"></span>
-            <button type="button" class="btn-remover-foto" data-click="removerFotoVencido()">remover</button>
+      <div class="form-linha">
+        <div class="u-coluna-inteira">
+          <label>Foto (opcional)</label>
+          <div class="campo-foto">
+            <button type="button" class="btn-anexar" data-click="document.getElementById('fv-foto-vencido').click()">Anexar foto</button>
+            <input type="file" id="fv-foto-vencido" accept="image/*" capture="environment" data-change="prevejaFotoVencido(this)">
+            <span id="previa-foto-vencido-vazia" class="sem-foto-txt">Nenhuma foto anexada</span>
+            <div id="previa-foto-vencido" class="previa-foto oculto">
+              <img id="previa-foto-vencido-img" alt="">
+              <span class="nome-arq" id="previa-foto-vencido-nome"></span>
+              <button type="button" class="btn-remover-foto" data-click="removerFotoVencido()">remover</button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-    <div class="acoes-form">
-      <button class="btn-salvar" data-click="salvarProdutoVencido()">Registrar</button>
-      <span id="msg-vencido" class="aviso-ok"></span>
+      <div class="acoes-form">
+        <button class="btn-salvar" data-click="salvarProdutoVencido()">Registrar</button>
+        <span id="msg-vencido" class="aviso-ok"></span>
+      </div>
     </div>
   </div>
 
-  <div class="painel">
-    <h3>Registros de produtos vencidos</h3>
-    <table class="dados">
-      <thead><tr>
-        <th>Data</th><th>Produto</th><th>Motivo</th><th class="n">Qtd</th>
-        <th>Validade</th><th class="n">Prejuízo</th><th>Foto</th><th class="n">Ação</th>
-      </tr></thead>
-      <tbody id="tab-vencidos"></tbody>
-    </table>
+  <div class="tl-painel oculto" id="tl-vencidos-painel-registros" role="tabpanel" aria-labelledby="tl-vencidos-aba-registros">
+    <div class="tl-barra-lista">
+      <p class="secao-sub" id="sub-vencidos"></p>
+      <div class="tl-filtro oculto" id="tl-vencidos-filtro"></div>
+    </div>
+    <div class="tl-lista" id="lista-vencidos"></div>
+    <div class="tl-mais oculto" id="tl-vencidos-mais"><button type="button" class="btn-mini" data-click="mostrarMaisTela('vencidos')">Mostrar mais</button></div>
+  </div>
+
+  <div class="tl-painel oculto" id="tl-vencidos-painel-analise" role="tabpanel" aria-labelledby="tl-vencidos-aba-analise">
+    <p class="secao-sub" id="sub-dashboard-vencidos"></p>
+    <div class="tl-resumo" id="grade-stats-vencidos" aria-live="polite"></div>
+    <div class="tl-rankings duas">
+      <div><h4 class="titulo-dashboard">Produtos que mais vencem</h4><div id="ranking-produtos-vencidos"></div></div>
+      <div><h4 class="titulo-dashboard">Motivos</h4><div id="ranking-motivos-vencidos"></div></div>
+    </div>
+    <p class="tl-dica">Toque numa barra para ver só os registros daquele produto ou motivo.</p>
   </div>
 </section>
 
 <section id="tela-produtos" class="oculto">
-  <h2 class="secao">Cadastro de Produtos</h2>
-  <p class="secao-sub">Catálogo de itens para controle de frigobar, consumo do plantão e produtos vencidos.</p>
-
-  <div class="painel u-mb-16">
-    <div class="cabecalho-flex">
-      <div>
-        <h3 class="u-m-0">Itens cadastrados</h3>
-        <span class="secao-sub u-m-0" id="contagem-produtos-cadastrados"></span>
-      </div>
-      <div class="u-flex-gap-8">
-        <button type="button" class="btn-cancelar" data-click="abrirDialogCategoriasProdutos()">Gerenciar categorias</button>
-        <button type="button" class="btn-salvar" data-click="abrirDialogNovoProduto()">+ Novo produto</button>
-      </div>
+  <header class="tl-topo">
+    <h2 class="secao">Cadastro de Produtos</h2>
+    <div class="tl-abas" id="tl-produtos-abas" role="tablist" aria-label="Seções do catálogo">
+      <button type="button" role="tab" id="tl-produtos-aba-catalogo" class="tl-aba" data-aba="catalogo" aria-selected="true" aria-controls="tl-produtos-painel-catalogo" data-click="mudarAbaTela('produtos','catalogo')">Catálogo <span class="tl-aba-n" id="prod-n-catalogo"></span></button>
+      <button type="button" role="tab" id="tl-produtos-aba-categorias" class="tl-aba" data-aba="categorias" aria-selected="false" tabindex="-1" aria-controls="tl-produtos-painel-categorias" data-click="mudarAbaTela('produtos','categorias')">Categorias</button>
+      <span class="tl-ind" aria-hidden="true"></span>
     </div>
+  </header>
 
+  <div class="tl-painel" id="tl-produtos-painel-catalogo" role="tabpanel" aria-labelledby="tl-produtos-aba-catalogo">
+    <div class="tl-resumo" id="grade-stats-produtos" aria-live="polite"></div>
     <div class="barra-unidade barra-filtro-modulo barra-filtros-produtos">
       <div class="filtro">
         <label for="filtro-prod-busca">Buscar</label>
@@ -177,153 +181,151 @@
         <button type="button" class="btn-mini btn-limpar-filtros" id="btn-limpar-filtros-prod" data-click="limparFiltrosProdutosCatalogo()">Limpar filtros</button>
       </div>
     </div>
-
-    <div id="resumo-filtros-produtos" class="resumo-filtros-tabela oculto"></div>
-
-    <div class="u-mt-14">
-      <table class="dados">
-        <thead><tr>
-          <th>Produto</th><th>Categoria</th><th class="n">Preço de Custo</th><th class="n">Preço de Venda</th><th>Situação</th><th class="n">Ações</th>
-        </tr></thead>
-        <tbody id="tab-produtos-catalogo"></tbody>
-      </table>
+    <div class="tl-barra-lista">
+      <p class="secao-sub" id="contagem-produtos-cadastrados"></p>
+      <button type="button" class="btn-salvar" data-click="abrirDialogNovoProduto()">+ Novo produto</button>
     </div>
+    <div class="tl-lista" id="lista-produtos-catalogo"></div>
+    <div class="tl-mais oculto" id="tl-produtos-mais"><button type="button" class="btn-mini" data-click="mostrarMaisTela('produtos')">Mostrar mais</button></div>
+  </div>
 
-    <div id="paginacao-produtos" class="barra-paginacao oculto">
-      <div class="seletor-itens-pagina">
-        <label for="filtro-prod-itens-pagina">Exibir:</label>
-        <select id="filtro-prod-itens-pagina" data-change="mudarItensPorPaginaProdutos()">
-          <option value="10" selected>10 por página</option>
-          <option value="20">20 por página</option>
-          <option value="50">50 por página</option>
-          <option value="todos">Mostrar todos</option>
-        </select>
-      </div>
-      <div class="info-paginacao" id="info-paginacao-produtos"></div>
-      <div class="controles-paginacao">
-        <button type="button" class="btn-mini" id="btn-pag-prod-ant" data-click="mudarPaginaProdutos(-1)">Anterior</button>
-        <span class="pagina-atual-texto" id="texto-pagina-prod"></span>
-        <button type="button" class="btn-mini" id="btn-pag-prod-prox" data-click="mudarPaginaProdutos(1)">Próxima</button>
-      </div>
+  <div class="tl-painel oculto" id="tl-produtos-painel-categorias" role="tabpanel" aria-labelledby="tl-produtos-aba-categorias">
+    <div class="tl-barra-lista">
+      <p class="secao-sub">Produtos ativos por categoria · toque numa barra para ver só aquela categoria.</p>
+      <button type="button" class="btn-cancelar" data-click="abrirDialogCategoriasProdutos()">Gerenciar categorias</button>
     </div>
+    <div id="ranking-categorias-produtos"></div>
   </div>
 </section>
 
 <section id="tela-revpar" class="oculto">
-  <h2 class="secao">RevPAR e TrevPAR</h2>
-  <p class="secao-sub">Indicadores de desempenho por suíte disponível — preencha o período e compare entre as unidades.</p>
+  <header class="tl-topo">
+    <h2 class="secao">RevPAR e TrevPAR</h2>
+    <div class="tl-abas" id="tl-revpar-abas" role="tablist" aria-label="Seções do RevPAR">
+      <button type="button" role="tab" id="tl-revpar-aba-registrar" class="tl-aba" data-aba="registrar" aria-selected="true" aria-controls="tl-revpar-painel-registrar" data-click="mudarAbaTela('revpar','registrar')">Registrar</button>
+      <button type="button" role="tab" id="tl-revpar-aba-periodos" class="tl-aba" data-aba="periodos" aria-selected="false" tabindex="-1" aria-controls="tl-revpar-painel-periodos" data-click="mudarAbaTela('revpar','periodos')">Períodos <span class="tl-aba-n" id="rev-n-periodos"></span></button>
+      <button type="button" role="tab" id="tl-revpar-aba-analise" class="tl-aba" data-aba="analise" aria-selected="false" tabindex="-1" aria-controls="tl-revpar-painel-analise" data-click="mudarAbaTela('revpar','analise')">Análise</button>
+      <span class="tl-ind" aria-hidden="true"></span>
+    </div>
+  </header>
 
-  <div class="painel oculto u-mb-16" id="painel-comparativo-revpar">
-    <h3>Comparativo entre unidades</h3>
-    <p class="secao-sub" id="sub-comparativo-revpar"></p>
-    <table class="dados u-mb-14">
-      <thead><tr>
-        <th>Unidade</th><th class="n">Suítes</th><th class="n">Receita de diárias</th>
-        <th class="n">Receita total</th><th class="n">Ticket médio</th><th class="n">RevPAR</th><th class="n">TrevPAR</th>
-      </tr></thead>
-      <tbody id="tab-comparativo-revpar"></tbody>
-    </table>
-    <div class="grade">
-      <div>
-        <h4 class="titulo-dashboard">RevPAR por unidade</h4>
-        <div id="graf-revpar"></div>
+  <div class="tl-painel" id="tl-revpar-painel-registrar" role="tabpanel" aria-labelledby="tl-revpar-aba-registrar">
+  <div class="form-lanc">
+      <h3 class="titulo-form">Configuração de suítes desta unidade</h3>
+      <p class="secao-sub secao-sub-compacta">Cadastre as categorias de suíte e a quantidade de cada uma — o total soma sozinho e já preenche o campo "Suítes disponíveis" abaixo.</p>
+      <div id="bloco-editar-suites" class="oculto">
+        <div class="form-linha">
+          <div>
+            <label for="rs-categoria">Categoria da suíte</label>
+            <input id="rs-categoria" placeholder="ex.: Standard, Luxo, Master">
+          </div>
+          <div>
+            <label for="rs-quantidade">Quantidade</label>
+            <input type="number" id="rs-quantidade" min="1" step="1" placeholder="ex.: 8">
+          </div>
+        </div>
+        <div class="acoes-form">
+          <button class="btn-salvar" data-click="salvarCategoriaSuite()">Adicionar categoria</button>
+          <span id="msg-config-suites" class="aviso-ok"></span>
+        </div>
       </div>
-      <div>
-        <h4 class="titulo-dashboard">TrevPAR por unidade</h4>
-        <div id="graf-trevpar"></div>
-      </div>
+      <p class="secao-sub oculto" id="aviso-suites-somente-diretor">Só o diretor adiciona ou edita categorias de suíte.</p>
+      <table class="dados u-mt-14">
+        <thead><tr><th>Categoria</th><th class="n">Quantidade</th><th class="n">Ação</th></tr></thead>
+        <tbody id="tab-config-suites"></tbody>
+        <tfoot><tr><td class="neutro-forte">Total de suítes</td><td class="n neutro-forte num" id="total-suites-unidade">0</td><td></td></tr></tfoot>
+      </table>
     </div>
-    <div class="grade u-mt-16">
-      <div>
-        <h4 class="titulo-dashboard">Ranking — mais usos</h4>
-        <div id="graf-ranking-usos-revpar"></div>
-      </div>
-      <div>
-        <h4 class="titulo-dashboard">Ranking — maior ticket médio</h4>
-        <div id="graf-ranking-ticket-revpar"></div>
-      </div>
-      <div>
-        <h4 class="titulo-dashboard">Ranking — maior faturamento</h4>
-        <div id="graf-ranking-faturamento-revpar"></div>
-      </div>
-    </div>
-  </div>
 
   <div class="form-lanc">
-    <h3 class="titulo-form">Configuração de suítes desta unidade</h3>
-    <p class="secao-sub secao-sub-compacta">Cadastre as categorias de suíte e a quantidade de cada uma — o total soma sozinho e já preenche o campo "Suítes disponíveis" abaixo.</p>
-    <div id="bloco-editar-suites" class="oculto">
+      <h3 class="titulo-form">Preencher período</h3>
       <div class="form-linha">
         <div>
-          <label for="rs-categoria">Categoria da suíte</label>
-          <input id="rs-categoria" placeholder="ex.: Standard, Luxo, Master">
+          <label for="rp-inicio">Início do período</label>
+          <input type="date" id="rp-inicio">
         </div>
         <div>
-          <label for="rs-quantidade">Quantidade</label>
-          <input type="number" id="rs-quantidade" min="1" step="1" placeholder="ex.: 8">
+          <label for="rp-fim">Fim do período</label>
+          <input type="date" id="rp-fim">
         </div>
       </div>
+      <label class="rotulo-bloco">Usos e faturado por categoria de suíte</label>
+      <p class="secao-sub u-mb-10">Cadastre as categorias no bloco acima primeiro — os campos aparecem aqui sozinhos.</p>
+      <div id="linhas-categoria-revpar"></div>
+      <div class="form-linha u-mt-12">
+        <div>
+          <label for="rp-receita-extra">Receita extra da unidade (R$, opcional — frigobar, produtos, etc.)</label>
+          <input type="number" id="rp-receita-extra" min="0" step="0.01" placeholder="0,00">
+        </div>
+      </div>
+      <p class="aviso-data-campo aviso-compacto">A receita extra entra só no TrevPAR geral da unidade, somada ao faturado das suítes.</p>
       <div class="acoes-form">
-        <button class="btn-salvar" data-click="salvarCategoriaSuite()">Adicionar categoria</button>
-        <span id="msg-config-suites" class="aviso-ok"></span>
+        <button class="btn-salvar" data-click="salvarRevpar()">Calcular e salvar</button>
+        <span id="msg-revpar" class="aviso-ok"></span>
       </div>
-    </div>
-    <p class="secao-sub oculto" id="aviso-suites-somente-diretor">Só o diretor adiciona ou edita categorias de suíte.</p>
-    <table class="dados u-mt-14">
-      <thead><tr><th>Categoria</th><th class="n">Quantidade</th><th class="n">Ação</th></tr></thead>
-      <tbody id="tab-config-suites"></tbody>
-      <tfoot><tr><td class="neutro-forte">Total de suítes</td><td class="n neutro-forte num" id="total-suites-unidade">0</td><td></td></tr></tfoot>
-    </table>
-  </div>
-
-  <div class="form-lanc">
-    <h3 class="titulo-form">Preencher período</h3>
-    <div class="form-linha">
-      <div>
-        <label for="rp-inicio">Início do período</label>
-        <input type="date" id="rp-inicio">
-      </div>
-      <div>
-        <label for="rp-fim">Fim do período</label>
-        <input type="date" id="rp-fim">
-      </div>
-    </div>
-    <label class="rotulo-bloco">Usos e faturado por categoria de suíte</label>
-    <p class="secao-sub u-mb-10">Cadastre as categorias no bloco acima primeiro — os campos aparecem aqui sozinhos.</p>
-    <div id="linhas-categoria-revpar"></div>
-    <div class="form-linha u-mt-12">
-      <div>
-        <label for="rp-receita-extra">Receita extra da unidade (R$, opcional — frigobar, produtos, etc.)</label>
-        <input type="number" id="rp-receita-extra" min="0" step="0.01" placeholder="0,00">
-      </div>
-    </div>
-    <p class="aviso-data-campo aviso-compacto">A receita extra entra só no TrevPAR geral da unidade, somada ao faturado das suítes.</p>
-    <div class="acoes-form">
-      <button class="btn-salvar" data-click="salvarRevpar()">Calcular e salvar</button>
-      <span id="msg-revpar" class="aviso-ok"></span>
     </div>
   </div>
 
-  <div class="painel u-mb-16">
-    <h3 id="titulo-analise-revpar">Análise dos usos registrados</h3>
-    <p class="secao-sub" id="sub-analise-revpar"></p>
-    <table class="dados">
-      <thead><tr>
-        <th>Tipo (Qt)</th><th class="n">Qt usos</th><th class="n">Ocup. média</th>
-        <th class="n">Faturado</th><th class="n">Ticket médio</th><th class="n">RevPAR</th>
-      </tr></thead>
-      <tbody id="tab-analise-revpar"></tbody>
-    </table>
+  <div class="tl-painel oculto" id="tl-revpar-painel-periodos" role="tabpanel" aria-labelledby="tl-revpar-aba-periodos">
+  <div>
+      <h3 class="titulo-dashboard" id="titulo-revpar">Períodos registrados</h3>
+      <table class="dados">
+        <thead><tr>
+          <th>Período</th><th class="n">Suítes</th><th class="n">Faturado</th>
+          <th class="n">RevPAR geral</th><th class="n">TrevPAR</th><th class="n">Ação</th>
+        </tr></thead>
+        <tbody id="tab-revpar"></tbody>
+      </table>
+    </div>
   </div>
 
-  <div class="painel">
-    <h3 id="titulo-revpar">Períodos registrados</h3>
-    <table class="dados">
-      <thead><tr>
-        <th>Período</th><th class="n">Suítes</th><th class="n">Faturado</th>
-        <th class="n">RevPAR geral</th><th class="n">TrevPAR</th><th class="n">Ação</th>
-      </tr></thead>
-      <tbody id="tab-revpar"></tbody>
-    </table>
+  <div class="tl-painel oculto" id="tl-revpar-painel-analise" role="tabpanel" aria-labelledby="tl-revpar-aba-analise">
+    <div class="tl-resumo" id="grade-stats-revpar" aria-live="polite"></div>
+  <div class="u-mb-16">
+      <h3 class="titulo-dashboard" id="titulo-analise-revpar">Análise dos usos registrados</h3>
+      <p class="secao-sub" id="sub-analise-revpar"></p>
+      <table class="dados">
+        <thead><tr>
+          <th>Tipo (Qt)</th><th class="n">Qt usos</th><th class="n">Ocup. média</th>
+          <th class="n">Faturado</th><th class="n">Ticket médio</th><th class="n">RevPAR</th>
+        </tr></thead>
+        <tbody id="tab-analise-revpar"></tbody>
+      </table>
+    </div>
+  <div class="oculto u-mb-16" id="painel-comparativo-revpar">
+      <h3 class="titulo-dashboard">Comparativo entre unidades</h3>
+      <p class="secao-sub" id="sub-comparativo-revpar"></p>
+      <table class="dados u-mb-14">
+        <thead><tr>
+          <th>Unidade</th><th class="n">Suítes</th><th class="n">Receita de diárias</th>
+          <th class="n">Receita total</th><th class="n">Ticket médio</th><th class="n">RevPAR</th><th class="n">TrevPAR</th>
+        </tr></thead>
+        <tbody id="tab-comparativo-revpar"></tbody>
+      </table>
+      <div class="grade">
+        <div>
+          <h4 class="titulo-dashboard">RevPAR por unidade</h4>
+          <div id="graf-revpar"></div>
+        </div>
+        <div>
+          <h4 class="titulo-dashboard">TrevPAR por unidade</h4>
+          <div id="graf-trevpar"></div>
+        </div>
+      </div>
+      <div class="grade u-mt-16">
+        <div>
+          <h4 class="titulo-dashboard">Ranking — mais usos</h4>
+          <div id="graf-ranking-usos-revpar"></div>
+        </div>
+        <div>
+          <h4 class="titulo-dashboard">Ranking — maior ticket médio</h4>
+          <div id="graf-ranking-ticket-revpar"></div>
+        </div>
+        <div>
+          <h4 class="titulo-dashboard">Ranking — maior faturamento</h4>
+          <div id="graf-ranking-faturamento-revpar"></div>
+        </div>
+      </div>
+    </div>
   </div>
 </section>

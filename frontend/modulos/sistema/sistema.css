@@ -77,3 +77,44 @@
 @media (prefers-reduced-motion:reduce){.cfg-preenche{transition:none}}
 /* a barra de unidade/data/período não se aplica a esta tela */
 body[data-tela="configuracao"] .barra-contexto{display:none}
+
+/* editor do checklist de vistoria: abas por categoria */
+.chk-abas{display:flex;gap:2px;margin-bottom:14px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.chk-abas::-webkit-scrollbar{display:none}
+.chk-aba{
+  flex:none;display:inline-flex;align-items:center;gap:8px;padding:12px 14px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;
+  background:transparent;color:var(--slate);font-size:14px;font-weight:550;border-radius:var(--raio-sm) var(--raio-sm) 0 0;
+  transition:color .15s ease,background-color .15s ease;
+}
+.chk-aba[aria-selected="true"]{color:var(--ink);font-weight:650;border-bottom-color:var(--acento)}
+.chk-aba-n{
+  min-width:20px;padding:1px 7px;border-radius:99px;background:var(--bg-pill);color:var(--slate-2);
+  font-size:11.5px;font-weight:650;text-align:center;font-variant-numeric:tabular-nums;
+}
+.chk-aba[aria-selected="true"] .chk-aba-n{background:var(--acento-fraca);color:var(--acento)}
+@media (hover:hover) and (pointer:fine){.chk-aba:hover{color:var(--ink);background:var(--bg-tabela-hover)}}
+.chk-ordem{width:56px;white-space:nowrap}
+.chk-alca{
+  display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:var(--raio-sm);
+  background:transparent;color:var(--slate);font-size:18px;line-height:1;cursor:grab;touch-action:none;user-select:none;
+}
+.chk-alca:active{cursor:grabbing}
+.chk-alca:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+@media (hover:hover) and (pointer:fine){.chk-alca:hover{color:var(--ink);background:var(--bg-tabela-hover)}}
+/* durante o arrasto: a linha de origem vira o espaço de destino (tracejado); a cópia que segue o ponteiro é .chk-fantasma */
+#tab-itens-vistoria tr.arrastando td{background:var(--acento-fraca);color:transparent;border-bottom-color:transparent}
+#tab-itens-vistoria tr.arrastando td *{visibility:hidden}
+#tab-itens-vistoria tr.arrastando td:first-child{box-shadow:inset 2px 0 0 var(--acento),inset 0 2px 0 var(--acento),inset 0 -2px 0 var(--acento)}
+#tab-itens-vistoria tr.arrastando td:last-child{box-shadow:inset -2px 0 0 var(--acento),inset 0 2px 0 var(--acento),inset 0 -2px 0 var(--acento)}
+#tab-itens-vistoria tr.arrastando td:not(:first-child):not(:last-child){box-shadow:inset 0 2px 0 var(--acento),inset 0 -2px 0 var(--acento)}
+body.arrastando-checklist,body.arrastando-checklist *{cursor:grabbing !important;user-select:none}
+.chk-fantasma{
+  position:fixed;z-index:1000;display:flex;align-items:center;gap:10px;padding:0 14px 0 8px;min-height:44px;box-sizing:border-box;
+  background:var(--card);color:var(--ink);font-size:14px;font-weight:550;
+  border:1px solid var(--acento);border-radius:var(--raio-sm);
+  box-shadow:0 10px 28px rgba(15,23,42,.22),0 2px 6px rgba(15,23,42,.12);
+  transform:scale(1.015);pointer-events:none;
+}
+.chk-fantasma-alca{width:28px;text-align:center;color:var(--acento);font-size:18px}
+.chk-fantasma-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chk-lista{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}

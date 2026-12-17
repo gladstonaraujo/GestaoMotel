@@ -129,7 +129,7 @@ function desenharBoletos(){
     const colCodigo = temCodigo
       ? `<button class="btn-mini" data-click="copiarCodigoBoleto(${b.indiceReal})">${esc(b.pixCopiaCola?'Copiar Pix':'Copiar código')}</button>`
       : '<span class="tracinho">—</span>';
-    return `<tr>
+    return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('boleto', ${b.indiceReal})">
       <td>${dataBr(b.vencimento)}</td>
       <td>${esc(nomeTipoBoleto(b.tipo))}</td>
       <td>${esc(b.descricao)}${subConjunta}</td>
@@ -458,7 +458,7 @@ function desenharImpostos(){
       ? '<span class="selo-status pago">Paga</span>'
       : atrasado ? '<span class="selo-status atrasado">Atrasada</span>' : '<span class="selo-status pendente">Pendente</span>';
     const legenda=`${nomeTipoConta(c.tipo)} · ${c.descricao} · ${fmt(c.valor)}`;
-    return `<tr>
+    return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('conta', ${c.indiceReal})">
       <td>${competenciaBr(c.competencia)}</td>
       <td>${dataBr(c.vencimento)}</td>
       <td>${nomeTipoConta(c.tipo)}</td>
@@ -602,7 +602,7 @@ function desenharNotasFiscais(){
   document.getElementById('tab-notas-fiscais').innerHTML = lista.length ? lista.map(n=>{
     const legenda=`${n.descricao} · ${fmt(n.valorTotal)}`;
     const unidadesTxt=n.unidades.map(u=>`${nomeUnidade(u.unidade)} (${fmt(u.valor)})`).join(', ');
-    return `<tr>
+    return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('notaFiscal', '${escArg(n.id)}')">
       <td>${dataBr(n.data)}</td>
       <td>${esc(n.descricao)}</td>
       <td class="n num">${fmt(n.valorTotal)}</td>
@@ -616,8 +616,7 @@ function desenharNotasFiscais(){
 
 function baixarPdfConsumoPlantao(){
   const un=unidadeAtual();
-  const desde=diaMenos(29);
-  const lista=AppEstado.dados.consumosPlantao.filter(c=>c.unidade===un && c.registradoEm>=desde)
+  const lista=AppEstado.dados.consumosPlantao.filter(c=>c.unidade===un && noPeriodoDoPainel(c.data))
     .slice().sort((a,b)=> a.data<b.data?1:a.data>b.data?-1:0);
 
   const contagemProduto={};
@@ -650,7 +649,7 @@ function baixarPdfConsumoPlantao(){
 </style></head>
 <body>
   <h1>Consumo do plantão — ${nomeUnidade(un)}</h1>
-  <p class="sub">Últimos 30 dias · gerado em ${dataBr(hoje())} por ${esc(usuario.nome)}</p>
+  <p class="sub">${esc(rotuloPeriodoDoPainel().replace(/^./,c=>c.toUpperCase()))} · gerado em ${dataBr(hoje())} por ${esc(usuario.nome)}</p>
 
   <div class="destaque">
     <div><span>Registros</span><b>${lista.length}</b></div>
@@ -839,7 +838,7 @@ function desenharBoletosAdmin(){
       lancado_parcial:'<span class="selo-status pendente">Lançado em parte</span>',
       lancado_completo:'<span class="selo-status pago">Lançado em todas</span>'
     }[b.status];
-    return `<tr>
+    return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('boletoAdmin', '${escArg(b.id)}')">
       <td>${dataBr(b.vencimento)}</td>
       <td>${esc(b.descricao)}${b.unidadesLancadas.length?`<div class="sub-boleto">Já lançado em: ${b.unidadesLancadas.map(nomeUnidade).join(', ')}</div>`:''}</td>
       <td class="n num">${fmt(b.valor)}</td>
@@ -852,3 +851,86 @@ function desenharBoletosAdmin(){
     </tr>`;
   }).join('') : '<tr><td colspan="6" class="vazio">Nenhum boleto central cadastrado ainda.</td></tr>';
 }
+
+/* =========== VISUALIZAÇÃO (dialog de detalhes) =========== */
+function statusPagamentoTexto(item, feminino){
+  if(item.status==='pago') return feminino ? 'Paga' : 'Pago';
+  const atrasado=item.vencimento < hoje();
+  return atrasado ? (feminino ? 'Atrasada' : 'Atrasado') : 'Pendente';
+}
+
+registrarDetalhe('boleto', i=>{
+  const b=AppEstado.dados.boletos[i];
+  if(!b) return null;
+  const campos=[
+    {r:'Unidade', v:nomeUnidade(b.unidade)},
+    {r:'Tipo', v:nomeTipoBoleto(b.tipo)},
+    {r:'Vencimento', v:dataBr(b.vencimento)},
+    {r:'Situação', v:statusPagamentoTexto(b), tom:b.status==='pago'?'verde':(b.vencimento<hoje()?'vermelho':'')},
+    {r:'Pago em', v:b.status==='pago' && b.dataPagamento ? dataBr(String(b.dataPagamento).slice(0,10)) : ''},
+    {r:'Descrição', v:b.descricao, largo:true},
+    {r:'Cadastrado por', v:b.criadoPor||'—'},
+    {r:'Pix copia e cola', v:b.pixCopiaCola, largo:true},
+    {r:'Código de barras', v:b.codigoBarras, largo:true}
+  ];
+  if(b.compraConjunta){
+    const outras=b.compraConjunta.unidades.filter(u=>u!==b.unidade).map(nomeUnidade);
+    campos.push({r:'Compra conjunta', v:`Total de ${fmt(b.compraConjunta.valorTotalConjunto)}${outras.length?', dividida com '+outras.join(', '):''}. Esta unidade paga só a parte dela.`, largo:true});
+  }
+  return {tipo:'Boleto / Pix', titulo:b.descricao, destaque:fmt(b.valor), campos, foto:b.foto, rotuloFoto:'Foto do boleto',
+    legenda:`${b.descricao} · vencimento ${dataBr(b.vencimento)} · ${fmt(b.valor)}`};
+});
+
+registrarDetalhe('conta', i=>{
+  const c=AppEstado.dados.contasFixas[i];
+  if(!c) return null;
+  return {
+    tipo:'Despesa', titulo:c.descricao, destaque:fmt(c.valor),
+    campos:[
+      {r:'Unidade', v:nomeUnidade(c.unidade)},
+      {r:'Tipo', v:nomeTipoConta(c.tipo)},
+      {r:'Competência', v:competenciaBr(c.competencia)},
+      {r:'Vencimento', v:dataBr(c.vencimento)},
+      {r:'Situação', v:statusPagamentoTexto(c,true), tom:c.status==='pago'?'verde':(c.vencimento<hoje()?'vermelho':'')},
+      {r:'Paga em', v:c.status==='pago' && c.dataPagamento ? dataBr(String(c.dataPagamento).slice(0,10)) : ''},
+      {r:'Descrição', v:c.descricao, largo:true},
+      {r:'Cadastrada por', v:c.criadoPor||'—'}
+    ],
+    foto:c.foto, rotuloFoto:'Foto da conta', legenda:`${nomeTipoConta(c.tipo)} · ${c.descricao} · ${fmt(c.valor)}`
+  };
+});
+
+registrarDetalhe('notaFiscal', id=>{
+  const n=AppEstado.dados.notasFiscais.find(x=>x.id===id);
+  if(!n) return null;
+  return {
+    tipo:'Nota fiscal', titulo:n.descricao, destaque:fmt(n.valorTotal),
+    campos:[
+      {r:'Data', v:dataBr(n.data)},
+      {r:'Descrição', v:n.descricao, largo:true},
+      ...n.unidades.map(u=>({r:nomeUnidade(u.unidade), v:fmt(u.valor)})),
+      {r:'Lançada por', v:n.criadoPor||'—'},
+      {r:'Registrada em', v:dataHoraBr(n.registradoEm)}
+    ],
+    foto:n.foto, rotuloFoto:'Foto da nota', legenda:`${n.descricao} · ${fmt(n.valorTotal)}`
+  };
+});
+
+registrarDetalhe('boletoAdmin', id=>{
+  const b=AppEstado.dados.boletosAdmin.find(x=>x.id===id);
+  if(!b) return null;
+  const situacao={nao_lancado:'Não lançado',lancado_parcial:'Lançado em parte',lancado_completo:'Lançado em todas as unidades'}[b.status]||b.status;
+  return {
+    tipo:'Boleto administrativo', titulo:b.descricao, destaque:fmt(b.valor),
+    campos:[
+      {r:'Vencimento', v:dataBr(b.vencimento)},
+      {r:'Situação', v:situacao, tom:b.status==='lancado_completo'?'verde':''},
+      {r:'Descrição', v:b.descricao, largo:true},
+      {r:'Já lançado em', v:b.unidadesLancadas.length ? b.unidadesLancadas.map(nomeUnidade).join(', ') : 'Nenhuma unidade ainda', largo:true},
+      {r:'Cadastrado por', v:b.criadoPor||'—'},
+      {r:'Pix copia e cola', v:b.pixCopiaCola, largo:true},
+      {r:'Código de barras', v:b.codigoBarras, largo:true}
+    ],
+    foto:b.foto, rotuloFoto:'Foto do boleto', legenda:`${b.descricao} · ${fmt(b.valor)}`
+  };
+});

@@ -116,6 +116,53 @@
   </div>
 </section>
 
+<section id="tela-checklist-vistoria" class="oculto">
+  <h2 class="secao">Checklist de vistoria</h2>
+  <p class="secao-sub">Só o diretor mexe aqui — adiciona, edita, reordena ou remove perguntas, uma categoria por aba. A vistoria de suítes passa a usar a lista nova na próxima vez que for aberta.</p>
+
+  <div class="painel" id="painel-gerenciar-checklist">
+    <h3 class="titulo-form" id="titulo-form-item-vistoria">Adicionar pergunta</h3>
+    <div class="form-linha">
+      <div>
+        <label for="giv-nome">Pergunta</label>
+        <input id="giv-nome" maxlength="200" placeholder="ex.: Persiana funcionando corretamente">
+      </div>
+      <div>
+        <label for="giv-categoria">Categoria</label>
+        <select id="giv-categoria">
+          <option value="garagem">Garagem</option>
+          <option value="banheiro">Banheiro</option>
+          <option value="quarto">Suíte</option>
+          <option value="consumo">Consumo</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-linha">
+      <div class="u-coluna-inteira">
+        <label class="opcao-checkbox">
+          <input type="checkbox" id="giv-rapida">
+          Incluir também na vistoria rápida de início de plantão
+        </label>
+      </div>
+    </div>
+    <div class="acoes-form">
+      <input type="hidden" id="giv-id-original">
+      <button class="btn-salvar" data-click="salvarItemVistoria()">Salvar pergunta</button>
+      <button class="btn-cancelar oculto" id="btn-cancelar-item-vistoria" data-click="limparFormItemVistoria()">Cancelar edição</button>
+      <span id="msg-item-vistoria" class="aviso-ok"></span>
+    </div>
+
+    <div class="chk-lista">
+      <div class="chk-abas" id="chk-abas" role="tablist" aria-label="Categorias do checklist"></div>
+      <p class="secao-sub secao-sub-compacta" id="chk-dica"></p>
+      <table class="dados">
+        <thead id="chk-cabecalho"></thead>
+        <tbody id="tab-itens-vistoria"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 <section id="tela-historico-exclusoes" class="oculto">
   <h2 class="secao">Histórico de Exclusões</h2>
   <p class="secao-sub">Só o diretor vê essa aba — todo dado apagado no sistema fica registrado aqui, com quem apagou e quando.</p>

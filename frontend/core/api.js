@@ -273,8 +273,19 @@ function vistoriaApiParaLocal(row){
   };
 }
 
+// Perguntas do checklist. Vêm também as removidas (ativo=false): o histórico ainda mostra o texto delas.
+async function recarregarCatalogoVistoria(){
+  if(!usuario) return;
+  const lista = await api('/vistorias/catalogo-itens');
+  if(!Array.isArray(lista) || !lista.length) return; // catálogo vazio: mantém a lista padrão
+  AppEstado.dados.itensVistoria = lista.map(r=>({id:r.id, categoria:r.categoria, nome:r.nome, ativo:r.ativo!==false}));
+  AppEstado.dados.itensVistoriaRapida = lista.filter(r=>r.ativo!==false && r.na_rapida).map(r=>r.id);
+  AppEstado.ui.checklistVistoriaDesatualizado = true;
+}
+
 async function recarregarVistorias(){
   if(!usuario) return;
+  await recarregarCatalogoVistoria().catch(()=>{}); // os nomes das perguntas vêm do catálogo
   const ids = unidadesDoUsuario();
   const listas = await Promise.all(ids.map(id => api('/vistorias?unidade_id='+encodeURIComponent(id))));
   AppEstado.dados.vistorias = listas.flat().map(vistoriaApiParaLocal);
@@ -288,7 +299,7 @@ function manutencaoApiParaLocal(row){
     especificacao: row.especificacao,
     prestador: row.prestador,
     suite: row.suite,
-    criadoPor: row.criado_por,
+    criadoPor: row.criado_por_nome || row.criado_por,
     registradoEm: row.registrado_em,
   };
 }
@@ -307,7 +318,7 @@ function consumoPlantaoApiParaLocal(row){
     turno: row.turno,
     data: row.data,
     itens: (row.itens||[]).map(it=>({produto: it.produto, quantidade: it.quantidade})),
-    criadoPor: row.criado_por,
+    criadoPor: row.criado_por_nome || row.criado_por,
     registradoEm: row.registrado_em,
   };
 }
@@ -398,7 +409,7 @@ function produtoVencidoApiParaLocal(row){
     validade: row.validade,
     prejuizo: parseFloat(row.prejuizo)||0,
     foto: row.foto_url,
-    criadoPor: row.criado_por,
+    criadoPor: row.criado_por_nome || row.criado_por,
     registradoEm: row.registrado_em,
   };
 }

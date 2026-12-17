@@ -8,7 +8,7 @@ router.use(autenticar, exigirPapel('gerente', 'admin')); // só gerência e dire
 
 router.get('/', exigirUnidade, async (req, res) => {
   const { rows } = await db.query(
-    'SELECT * FROM produtos_vencidos WHERE unidade_id=$1 ORDER BY registrado_em DESC',
+    'SELECT p.*, u.nome AS criado_por_nome FROM produtos_vencidos p LEFT JOIN usuarios u ON u.id=p.criado_por WHERE p.unidade_id=$1 ORDER BY p.registrado_em DESC',
     [req.query.unidade_id]
   );
   res.json(rows);

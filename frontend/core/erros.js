@@ -78,7 +78,7 @@ function protegido(fn, nome){
  'setoresComprovantesPadraoPorPapel','setoresComprovantesDoUsuario','escopoComprovantesPadraoPorPapel','escopoComprovantesDoUsuario','cartaoComprovanteHTML','montarCheckboxesSetoresComprovantes',
  'permissoesFinanceirasDoUsuario','temPermissaoFinanceira','apagarFotoComprovante','editarValorLancamento','montarCheckboxesPermissoesFinanceiras',
  'registrarExclusao','desenharHistoricoExclusoes','excluirBoleto','excluirContaFixa','abrirModalEditarLancamento',
- 'limparFormItemVistoria','editarItemVistoria','excluirItemVistoria','salvarItemVistoria','desenharGerenciarItensVistoria','calcularAlertasVistoria',
+ 'limparFormItemVistoria','mudarAbaChecklist','moverItemVistoria','editarItemVistoria','excluirItemVistoria','salvarItemVistoria','desenharGerenciarItensVistoria','calcularAlertasVistoria',
  'prevejaFotoBoletoAdmin','removerFotoBoletoAdmin','salvarBoletoAdmin','excluirBoletoAdmin','iniciarLancamentoBoletoAdmin',
  'dividirValorBoletoAdmin','cancelarLancamentoBoletoAdmin','confirmarLancamentoBoletoAdmin','desenharBoletosAdmin',
  'desenharAnaliseRevpar','desenharComparativoRevpar','desenharRevpar'

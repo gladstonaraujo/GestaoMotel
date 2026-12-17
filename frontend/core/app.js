@@ -132,6 +132,7 @@ function atualizarCabecalho(){
   // gestão de usuários: sempre exclusiva do administrador geral, não é configurável por aba
   document.getElementById('aba-usuarios').classList.toggle('oculto', usuario.papel!=='admin');
   document.getElementById('aba-configuracao').classList.toggle('oculto', usuario.papel!=='admin');
+  document.getElementById('aba-checklist-vistoria').classList.toggle('oculto', usuario.papel!=='admin');
   document.getElementById('aba-historico-exclusoes').classList.toggle('oculto', usuario.papel!=='admin');
   // gestão de unidades: só o superadmin (papel a ser criado); o diretor não vê a aba
   document.getElementById('aba-unidades').classList.toggle('oculto', usuario.papel!=='superadmin');
@@ -355,7 +356,7 @@ function atualizarGruposDoMenu(){
 function podeAbrirTela(tela){
   if(!usuario || !AppModulos.telas[tela]) return false;
   if(tela==='unidades') return usuario.papel==='superadmin';
-  if(tela==='usuarios' || tela==='historico-exclusoes' || tela==='configuracao') return usuario.papel==='admin';
+  if(tela==='usuarios' || tela==='checklist-vistoria' || tela==='historico-exclusoes' || tela==='configuracao') return usuario.papel==='admin';
   if(tela==='rede' && unidadesDoUsuario().length<2) return false;
   return abasDoUsuario(usuario).includes(tela);
 }
@@ -372,6 +373,7 @@ function carregadorDeDados(nome){
     faltas: recarregarFaltas,
     trocas: recarregarTrocas,
     vistorias: recarregarVistorias,
+    catalogoVistoria: recarregarCatalogoVistoria,
     produtosVencidos: recarregarProdutosVencidos,
     produtos: recarregarProdutos,
     suites: recarregarSuitesConfig,
@@ -391,7 +393,7 @@ function nomesDeDadosDaTela(tela){
     fechamento:['lancamentos'], rede:['lancamentos'],
     boletos:['boletos'], impostos:['contasFixas'],
     'boletos-admin':['boletosAdmin'], 'notas-fiscais':['notasFiscais'],
-    vistoria:['vistorias'], manutencao:['manutencoes'], 'consumo-plantao':['consumoPlantao','produtos'],
+    vistoria:['vistorias'], 'checklist-vistoria':['catalogoVistoria'], manutencao:['manutencoes'], 'consumo-plantao':['consumoPlantao','produtos'],
     funcionarios:['funcionarios','faltas','trocas'], vencidos:['produtosVencidos','produtos'],
     produtos:['produtos'],
     revpar:['suites','revpar'], usuarios:['usuarios'], configuracao:['usuarios','suites','produtos','funcionarios','contasFixas','lancamentos'],
@@ -514,6 +516,22 @@ function mudarPeriodoPainel(){
   document.getElementById('bloco-periodo-de').classList.toggle('oculto', !custom);
   document.getElementById('bloco-periodo-ate').classList.toggle('oculto', !custom);
   desenhar();
+}
+
+// Recorte do combo "Período do painel" para os dashboards das telas por unidade (consumo, vistoria,
+// manutenção, vencidos, equipe): aceita data (YYYY-MM-DD) ou carimbo de hora e compara só o dia.
+function noPeriodoDoPainel(valor){
+  const datas=listaDatas();
+  const dia=String(valor||'').slice(0,10);
+  return datas.length>0 && dia>=datas[0] && dia<=datas[datas.length-1];
+}
+function rotuloPeriodoDoPainel(){
+  const datas=listaDatas();
+  if(!datas.length) return '';
+  if(datas.length===1) return dataBr(datas[0]);
+  return periodoPersonalizado() || datas.length!==parseInt(document.getElementById('sel-periodo').value,10)
+    ? `${dataBr(datas[0])} a ${dataBr(datas[datas.length-1])}`
+    : `últimos ${datas.length} dias`;
 }
 
 function filtrar({unidade,datas}){

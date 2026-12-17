@@ -6,11 +6,11 @@ const path = require('node:path');
 const frontend=path.resolve(__dirname,'../../frontend');
 const ler=arquivo=>fs.readFileSync(path.join(frontend,arquivo),'utf8');
 
-test('as 23 telas vivem nas views dos módulos sem duplicidade', () => {
+test('as 24 telas vivem nas views dos módulos sem duplicidade', () => {
   const modulos=['visao-geral','caixa','operacao','financas','financeiro','gestao','sistema'];
   const ids=modulos.flatMap(modulo=>[...ler(`modulos/${modulo}/view.html`).matchAll(/<section\s+id="(tela-[^"]+)"/g)].map(m=>m[1]));
-  assert.equal(ids.length,23);
-  assert.equal(new Set(ids).size,23);
+  assert.equal(ids.length,24);
+  assert.equal(new Set(ids).size,24);
   assert.doesNotMatch(ler('index.html'),/<section\s+id="tela-/);
 });
 

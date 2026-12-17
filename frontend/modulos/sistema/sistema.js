@@ -103,6 +103,232 @@ async function excluirUsuario(login){
   desenharUsuarios();
 }
 
+/* =========== CHECKLIST DE VISTORIA — gerenciar perguntas (só diretor) =========== */
+function limparFormItemVistoria(){
+  const aba=abaChecklistAtual();
+  document.getElementById('giv-id-original').value='';
+  document.getElementById('giv-nome').value='';
+  document.getElementById('giv-categoria').value = aba==='rapida' ? 'garagem' : aba;
+  document.getElementById('giv-rapida').checked = aba==='rapida';
+  document.getElementById('btn-cancelar-item-vistoria').classList.add('oculto');
+  document.getElementById('titulo-form-item-vistoria').textContent='Adicionar pergunta';
+  document.getElementById('msg-item-vistoria').textContent='';
+}
+
+// aba aberta do editor: uma categoria ou 'rapida' (só as perguntas da vistoria rápida)
+function abaChecklistAtual(){
+  const aba=AppEstado.ui.abaChecklist;
+  return aba==='rapida' || CATEGORIAS_VISTORIA.some(c=>c.id===aba) ? aba : CATEGORIAS_VISTORIA[0].id;
+}
+
+function mudarAbaChecklist(aba){
+  AppEstado.ui.abaChecklist=aba;
+  if(!document.getElementById('giv-id-original').value) limparFormItemVistoria();
+  desenharGerenciarItensVistoria();
+}
+
+// grava a nova sequência das perguntas de uma categoria e redesenha (também restaura a lista se falhar)
+async function salvarOrdemChecklist(ids, idFoco){
+  try{
+    await api('/vistorias/catalogo-itens/ordem', { method:'PUT', body:JSON.stringify({ ids }) });
+    await recarregarCatalogoVistoria();
+  }catch(e){
+    avisar(e.message);
+  }
+  desenharGerenciarItensVistoria();
+  if(idFoco) [...document.querySelectorAll('.chk-alca')].find(a=>a.dataset.id===idFoco)?.focus();
+}
+
+// teclado: seta para cima/baixo com a alça em foco
+function moverItemVistoria(id, sentido){
+  const it=AppEstado.dados.itensVistoria.find(i=>i.id===id);
+  if(!it) return;
+  const ids=AppEstado.dados.itensVistoria.filter(i=>i.ativo!==false && i.categoria===it.categoria).map(i=>i.id);
+  const de=ids.indexOf(id), para=de+sentido;
+  if(de<0 || para<0 || para>=ids.length) return;
+  ids.splice(para,0,ids.splice(de,1)[0]);
+  return salvarOrdemChecklist(ids, id);
+}
+
+/* arrastar para reordenar: pointer events (mouse e toque) numa alça por linha.
+ * Feedback: uma cópia da linha acompanha o ponteiro, a linha de origem vira o "espaço" de destino
+ * (tracejado) e as demais deslizam para abrir lugar. */
+let arrasteChecklist=null;
+
+function criarFantasmaChecklist(linha, y){
+  const caixa=linha.getBoundingClientRect();
+  const fantasma=document.createElement('div');
+  fantasma.className='chk-fantasma';
+  fantasma.style.width=caixa.width+'px';
+  fantasma.style.left=caixa.left+'px';
+  fantasma.innerHTML='<span class="chk-fantasma-alca">⠿</span><span class="chk-fantasma-nome"></span>';
+  fantasma.querySelector('.chk-fantasma-nome').textContent=linha.children[1].textContent.trim();
+  document.body.appendChild(fantasma);
+  return { fantasma, deslocamento:y-caixa.top, altura:caixa.height };
+}
+
+function moverFantasmaChecklist(y){
+  const { fantasma, deslocamento }=arrasteChecklist;
+  fantasma.style.top=(y-deslocamento)+'px';
+}
+
+// troca a linha de lugar e anima as vizinhas (FLIP) para não "pularem"
+function posicionarLinhaChecklist(linha, alvo){
+  const tbody=linha.parentNode;
+  const antes=new Map([...tbody.children].map(r=>[r,r.getBoundingClientRect().top]));
+  if(alvo) tbody.insertBefore(linha, alvo); else tbody.appendChild(linha);
+  [...tbody.children].forEach(r=>{
+    if(r===linha) return;
+    const delta=antes.get(r)-r.getBoundingClientRect().top;
+    if(!delta) return;
+    r.style.transition='none';
+    r.style.transform=`translateY(${delta}px)`;
+    requestAnimationFrame(()=>{
+      r.style.transition='transform .16s cubic-bezier(.23,1,.32,1)';
+      r.style.transform='';
+    });
+  });
+}
+
+document.addEventListener('pointerdown', e=>{
+  const alca=e.target.closest?.('.chk-alca');
+  if(!alca || e.button>0) return;
+  const linha=alca.closest('tr');
+  e.preventDefault();
+  alca.setPointerCapture(e.pointerId);
+  linha.classList.add('arrastando');
+  document.body.classList.add('arrastando-checklist');
+  arrasteChecklist={ linha, alca, antes:[...linha.parentNode.children].map(r=>r.dataset.id), ...criarFantasmaChecklist(linha, e.clientY) };
+  moverFantasmaChecklist(e.clientY);
+});
+document.addEventListener('pointermove', e=>{
+  if(!arrasteChecklist) return;
+  moverFantasmaChecklist(e.clientY);
+  const { linha }=arrasteChecklist;
+  const irmas=[...linha.parentNode.children].filter(r=>r!==linha);
+  const alvo=irmas.find(r=>{ const caixa=r.getBoundingClientRect(); return e.clientY<caixa.top+caixa.height/2; });
+  const posicaoAtual=linha.nextElementSibling;
+  if((alvo||null)!==posicaoAtual) posicionarLinhaChecklist(linha, alvo||null);
+});
+function terminarArrasteChecklist(){
+  if(!arrasteChecklist) return;
+  const { linha, antes, fantasma }=arrasteChecklist;
+  arrasteChecklist=null;
+  fantasma.remove();
+  linha.classList.remove('arrastando');
+  document.body.classList.remove('arrastando-checklist');
+  const depois=[...linha.parentNode.children].map(r=>r.dataset.id);
+  // sem idFoco: depois de um arrasto o foco não volta à alça (senão aparece o anel de foco)
+  if(depois.join()!==antes.join()) salvarOrdemChecklist(depois);
+}
+document.addEventListener('pointerup', terminarArrasteChecklist);
+document.addEventListener('pointercancel', terminarArrasteChecklist);
+document.addEventListener('keydown', e=>{
+  const alca=e.target.closest?.('.chk-alca');
+  if(!alca || (e.key!=='ArrowUp' && e.key!=='ArrowDown')) return;
+  e.preventDefault();
+  moverItemVistoria(alca.dataset.id, e.key==='ArrowUp'?-1:1);
+});
+
+function editarItemVistoria(id){
+  const it=AppEstado.dados.itensVistoria.find(i=>i.id===id);
+  if(!it) return;
+  document.getElementById('giv-id-original').value=it.id;
+  document.getElementById('giv-nome').value=it.nome;
+  document.getElementById('giv-categoria').value=it.categoria;
+  document.getElementById('giv-rapida').checked=AppEstado.dados.itensVistoriaRapida.includes(it.id);
+  document.getElementById('btn-cancelar-item-vistoria').classList.remove('oculto');
+  document.getElementById('titulo-form-item-vistoria').textContent='Editar pergunta';
+  document.getElementById('giv-nome').focus();
+  document.getElementById('msg-item-vistoria').textContent='';
+}
+
+async function excluirItemVistoria(id){
+  if(!await confirmarAcao('Remover essa pergunta do checklist? Vistorias já feitas continuam guardando a resposta antiga.')) return;
+  const it=AppEstado.dados.itensVistoria.find(i=>i.id===id);
+  try{
+    await api('/vistorias/catalogo-itens/'+encodeURIComponent(id), { method:'DELETE' });
+    await recarregarCatalogoVistoria();
+  }catch(e){
+    avisar(e.message);
+    return;
+  }
+  registrarExclusao('Pergunta do checklist de vistoria', it?it.nome:id, null);
+  desenharGerenciarItensVistoria();
+}
+
+async function salvarItemVistoria(){
+  const idOriginal=document.getElementById('giv-id-original').value;
+  const nome=document.getElementById('giv-nome').value.trim();
+  const categoria=document.getElementById('giv-categoria').value;
+  const naRapida=document.getElementById('giv-rapida').checked;
+  const msg=document.getElementById('msg-item-vistoria');
+
+  if(!nome){
+    msg.style.color='var(--saida)';
+    msg.textContent='Escreva o texto da pergunta.';
+    return;
+  }
+
+  try{
+    const corpo=JSON.stringify({ nome, categoria, na_rapida:naRapida });
+    if(idOriginal) await api('/vistorias/catalogo-itens/'+encodeURIComponent(idOriginal), { method:'PUT', body:corpo });
+    else await api('/vistorias/catalogo-itens', { method:'POST', body:corpo });
+    await recarregarCatalogoVistoria();
+  }catch(e){
+    msg.style.color='var(--saida)';
+    msg.textContent=e.message;
+    return;
+  }
+
+  msg.style.color='var(--entrada)';
+  msg.textContent = idOriginal ? 'Pergunta atualizada.' : 'Pergunta adicionada.';
+  limparFormItemVistoria();
+  setTimeout(()=>{ msg.textContent=''; },4000);
+  desenharGerenciarItensVistoria();
+}
+
+function desenharGerenciarItensVistoria(){
+  if(!usuario || usuario.papel!=='admin') return;
+
+  const ativos=AppEstado.dados.itensVistoria.filter(i=>i.ativo!==false);
+  const rapidas=ativos.filter(i=>AppEstado.dados.itensVistoriaRapida.includes(i.id));
+  const aba=abaChecklistAtual();
+
+  const abas=CATEGORIAS_VISTORIA.map(c=>({id:c.id, nome:c.nome, n:ativos.filter(i=>i.categoria===c.id).length}))
+    .concat([{id:'rapida', nome:'Vistoria rápida', n:rapidas.length}]);
+  document.getElementById('chk-abas').innerHTML=abas.map(a=>
+    `<button type="button" role="tab" class="chk-aba" aria-selected="${a.id===aba}" data-click="mudarAbaChecklist('${escArg(a.id)}')">${esc(a.nome)} <span class="chk-aba-n">${a.n}</span></button>`
+  ).join('');
+
+  const naRapida=aba==='rapida';
+  const lista=naRapida ? rapidas : ativos.filter(i=>i.categoria===aba);
+  document.getElementById('chk-dica').textContent = naRapida
+    ? 'Perguntas que aparecem na vistoria rápida de início de plantão, de todas as categorias. Para tirar ou pôr uma pergunta aqui, edite-a em sua categoria.'
+    : 'A ordem abaixo é a ordem do formulário de vistoria. Arraste pela alça ⠿ para mudar a posição (no teclado, use as setas com a alça em foco).';
+  document.getElementById('chk-cabecalho').innerHTML = naRapida
+    ? '<tr><th>Categoria</th><th>Pergunta</th><th class="n">Ação</th></tr>'
+    : '<tr><th class="chk-ordem">Ordem</th><th>Pergunta</th><th class="n">Vistoria rápida</th><th class="n">Ação</th></tr>';
+
+  const colunas=naRapida?3:4;
+  document.getElementById('tab-itens-vistoria').innerHTML = lista.length ? lista.map((it,i)=>{
+    const acoes=`<button class="btn-mini" data-click="editarItemVistoria('${escArg(it.id)}')">Editar</button>
+        <button class="btn-mini" data-click="excluirItemVistoria('${escArg(it.id)}')">Excluir</button>`;
+    if(naRapida){
+      const cat=CATEGORIAS_VISTORIA.find(c=>c.id===it.categoria);
+      return `<tr><td>${esc(cat?cat.nome:it.categoria)}</td><td>${esc(it.nome)}</td><td class="n">${acoes}</td></tr>`;
+    }
+    return `<tr data-id="${esc(it.id)}">
+      <td class="chk-ordem"><button type="button" class="chk-alca" data-id="${esc(it.id)}" aria-label="Arrastar para reordenar (ou use as setas do teclado)" title="Arraste para reordenar">⠿</button></td>
+      <td>${esc(it.nome)}</td>
+      <td class="n">${AppEstado.dados.itensVistoriaRapida.includes(it.id)?'Sim':'—'}</td>
+      <td class="n">${acoes}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="${colunas}" class="vazio">Nenhuma pergunta nesta aba.</td></tr>`;
+
+  if(!document.getElementById('giv-id-original').value) limparFormItemVistoria();
+}
+
 /* =========== UNIDADES (só admin) =========== */
 function desenharUnidades(){
   if(usuario.papel!=='admin') return;
@@ -196,7 +422,7 @@ function desenharHistoricoExclusoes(){
   ].join('');
 
   cont.innerHTML = lista.length ? lista.map(h=>`
-    <tr>
+    <tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('exclusao', '${escArg(h.id)}')">
       <td>${dataBr(h.quando)}</td>
       <td>${esc(h.excluidoPor)}</td>
       <td>${esc(h.tipo)}</td>
@@ -294,7 +520,7 @@ function desenharUsuarios(){
     const finTxt = minhasPermissoesFin.length
       ? `<span class="selo-status pago" title="${nomesPermissoesFin.join(', ')}">${minhasPermissoesFin.length} permissão(ões)</span>`
       : '<span class="selo-status atrasado">Nenhuma</span>';
-    return `<tr>
+    return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('usuario', '${escArg(u.login)}')">
       <td>${esc(u.nome)}${voceTxt}</td>
       <td>${esc(u.login)}</td>
       <td><span class="selo-papel ${u.papel}">${rotuloPapel(u.papel)}</span></td>
@@ -375,3 +601,36 @@ function desenharConfiguracao(){
     </li>`;
   }).join('');
 }
+
+/* =========== VISUALIZAÇÃO (dialog de detalhes) =========== */
+registrarDetalhe('usuario', login=>{
+  const u=AppEstado.dados.usuarios.find(x=>x.login===login);
+  if(!u) return null;
+  const abas=abasDoUsuario(u).map(id=>(TABS_DISPONIVEIS.find(t=>t.id===id)||{}).nome||id);
+  const perms=permissoesFinanceirasDoUsuario(u).map(id=>(PERMISSOES_FINANCEIRAS.find(p=>p.id===id)||{}).nome||id);
+  return {
+    tipo:'Usuário', titulo:u.nome, avatar:u.nome,
+    campos:[
+      {r:'Usuário', v:u.login},
+      {r:'Nível', v:rotuloPapel(u.papel)},
+      {r:'Unidades', v:u.unidades==='todas' ? 'Todas as unidades' : u.unidades.map(nomeUnidade).join(', '), largo:true},
+      {r:'Dashboards', v:podeVerDashboardsUsuario(u)?'Vê':'Não vê', tom:podeVerDashboardsUsuario(u)?'verde':'vermelho'},
+      {r:'Abas liberadas', v:abas.join(', ')||'Nenhuma', largo:true},
+      {r:'Permissões financeiras', v:perms.join(', ')||'Nenhuma', largo:true}
+    ]
+  };
+});
+
+registrarDetalhe('exclusao', id=>{
+  const h=AppEstado.dados.historicoExclusoes.find(x=>x.id===id);
+  if(!h) return null;
+  return {
+    tipo:'Exclusão registrada', titulo:h.tipo,
+    campos:[
+      {r:'O que era', v:h.descricao, largo:true},
+      {r:'Unidade', v:h.unidade?nomeUnidade(h.unidade):'—'},
+      {r:'Quem excluiu', v:h.excluidoPor},
+      {r:'Quando', v:dataHoraBr(h.horaCompleta||h.quando)}
+    ]
+  };
+});

@@ -16,9 +16,10 @@
   padding:16px;margin-bottom:16px;
 }
 .grade-adicionar-produto{
-  display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:flex-end;
+  display:grid;grid-template-columns:170px minmax(0,1fr) auto auto;gap:12px;align-items:flex-end;
 }
 .coluna-produto-consumo{min-width:0}
+.coluna-turno-consumo label,
 .coluna-produto-consumo label,
 .coluna-qtd-consumo label,
 .coluna-acao-item label{
@@ -95,19 +96,24 @@
   .coluna-acao-item .btn-adicionar-item-consumo{width:100%;justify-content:center}
 }
 
+/* lista de itens a registrar: cresce até certo ponto e passa a rolar */
+.lista-rolavel-curta{max-height:232px}
+.rodape-lista{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px 0;font-size:12.5px;color:var(--slate)}
+.itens-resumo-mais{display:inline-block;margin-left:4px;padding:0 7px;border-radius:99px;background:var(--bg-pill);color:var(--slate-2);font-size:12px;font-weight:600}
+
 /* ---------- VISTORIA DE SUÍTES ---------- */
 .linha-checklist{padding:12px 4px;border-bottom:1px solid var(--line)}
 .linha-checklist:last-child{border-bottom:0}
-.linha-checklist .topo-item{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.linha-checklist .nome-item{font-size:13.5px}
-.opcoes-item{display:flex;gap:4px;padding:3px;background:var(--bg-pill);border-radius:10px;flex-shrink:0}
-.opcoes-item button{
-  padding:5px 14px;border:1px solid transparent;background:transparent;border-radius:8px;
-  font-size:12.5px;font-weight:500;color:var(--slate);transition:all .15s ease;
+.linha-checklist .topo-item{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.linha-checklist .nome-item{flex:1;min-width:0;font-size:13.5px;line-height:1.35}
+.btn-problema{
+  flex-shrink:0;padding:6px 14px;border:1px solid var(--line-forte);background:transparent;border-radius:8px;
+  font-size:12.5px;font-weight:500;color:var(--slate);transition:background-color .15s ease,color .15s ease,border-color .15s ease;
 }
-.opcoes-item button:hover{color:var(--ink)}
-.opcoes-item button.on-ok{background:var(--card);border-color:var(--entrada);color:var(--entrada);font-weight:650;box-shadow:var(--sombra-2)}
-.opcoes-item button.on-problema{background:var(--card);border-color:var(--saida);color:var(--saida);font-weight:650;box-shadow:var(--sombra-2)}
+.btn-problema:active{transform:scale(.97)}
+.btn-problema.ligado{background:var(--saida);border-color:var(--saida);color:#fff;font-weight:650}
+@media (hover:hover) and (pointer:fine){.btn-problema:not(.ligado):hover{color:var(--ink);border-color:var(--slate)}}
+.linha-checklist.com-problema{background:color-mix(in srgb,var(--saida) 5%,transparent);border-radius:var(--raio-sm)}
 .detalhe-problema{margin-top:8px}
 .detalhe-problema input{font-size:13px}
 
@@ -118,7 +124,25 @@
   font-weight:650;font-size:14px;color:var(--ink);text-align:left;transition:background-color .15s ease;
 }
 .titulo-grupo-checklist:hover{background:var(--paper)}
-.titulo-grupo-checklist .contagem-grupo{font-weight:500;font-size:12.5px;color:var(--slate)}
+.situacao-grupo{font-weight:550;font-size:12.5px;color:var(--slate)}
+.situacao-grupo.ok{color:var(--entrada)}
+.situacao-grupo.com-problema{color:var(--saida)}
+.grupo-checklist.confirmada{border-color:color-mix(in srgb,var(--entrada) 40%,var(--line))}
+.rodape-grupo-checklist{padding:12px 0 8px;border-top:1px solid var(--line);margin-top:4px}
+.btn-confirmar-area{
+  width:100%;padding:12px 16px;border:1px solid var(--acento);background:var(--acento);color:#fff;border-radius:var(--raio-sm);
+  font-size:14px;font-weight:650;transition:opacity .15s ease,transform .1s ease;
+}
+.btn-confirmar-area:active:not(:disabled){transform:scale(.99)}
+.btn-confirmar-area:disabled{background:transparent;border-color:var(--line-forte);color:var(--entrada);cursor:default}
+.vistoria-progresso{margin-bottom:12px}
+.vistoria-progresso-txt{font-size:13.5px;color:var(--slate);margin-bottom:6px}
+.vistoria-progresso-txt strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.txt-problema{color:var(--saida);font-weight:600}
+.vistoria-trilho{height:4px;border-radius:99px;background:var(--bg-pill);overflow:hidden}
+.vistoria-preenche{height:100%;background:var(--entrada);border-radius:99px;transition:width .25s cubic-bezier(.23,1,.32,1)}
+.aviso-rascunho{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border:1px solid var(--line-forte);border-radius:var(--raio-sm);background:var(--bg-pill);font-size:13px;color:var(--slate-2)}
+#btn-salvar-vistoria:disabled{opacity:.45;cursor:not-allowed}
 .corpo-grupo-checklist{padding:4px 18px}
 
 
@@ -130,12 +154,60 @@
   border:2px solid #fff;font-size:11px;line-height:1;cursor:pointer;padding:0;box-shadow:var(--sombra-2);
 }
 
-.cartao-vistoria{background:var(--card);border:1px solid var(--line);border-radius:var(--raio);padding:18px 20px;margin-bottom:14px;box-shadow:var(--sombra-1)}
-.cartao-vistoria .topo-vistoria{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
-.cartao-vistoria .titulo-vistoria{font-weight:650;font-size:15px}
-.cartao-vistoria .sub-vistoria{font-size:12.5px;color:var(--slate);margin-top:2px}
-.lista-problemas{margin:8px 0 0;padding-left:20px;font-size:13px;color:var(--saida)}
-.lista-problemas li{margin-bottom:3px}
 .grade-fotos-cartao{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .grade-fotos-cartao img{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;transition:transform .15s ease}
 .grade-fotos-cartao img:hover{transform:scale(1.05)}
+
+.vst-form{margin-top:0}
+.vst-linha{
+  display:grid;grid-template-columns:84px minmax(150px,auto) minmax(0,1fr) auto;align-items:center;gap:4px 16px;
+  padding:11px 6px;border-bottom:1px solid var(--line);font-size:13.5px;cursor:pointer;
+  transition:background-color .15s ease,transform .16s var(--ease-out);
+}
+.vst-linha:active{transform:scale(.995)}
+@media (hover:hover) and (pointer:fine){.vst-linha:hover{background:var(--bg-tabela-hover)}}
+.vst-linha-suite{font-weight:650}
+.vst-linha-quando{font-size:12.5px;color:var(--slate)}
+.vst-linha-problemas{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--saida);font-size:13px}
+.vst-linha-fim{display:inline-flex;align-items:center;gap:10px;justify-self:end}
+.vst-linha-fotos{font-size:12px;color:var(--slate)}
+@media (max-width:760px){
+  .vst-linha{grid-template-columns:minmax(0,1fr) auto;padding:12px 4px}
+  .vst-linha-quando{grid-column:1;grid-row:2}
+  .vst-linha-problemas{grid-column:1/-1;grid-row:3}
+  .vst-linha-suite{grid-column:1;grid-row:1}
+  .vst-linha-fim{grid-column:2;grid-row:1}
+}
+
+/* ---------- compartilhado entre as telas: variações ---------- */
+
+.vst-form{margin-top:0}
+
+/* ---------- Manutenção e Consumo: linhas compactas ---------- */
+.man-linha,.con-linha{
+  display:grid;align-items:center;gap:4px 16px;padding:10px 6px;border-bottom:1px solid var(--line);font-size:13.5px;cursor:pointer;
+  transition:background-color .15s ease,transform .16s var(--ease-out);
+}
+.man-linha{grid-template-columns:84px 150px minmax(0,1fr) 84px auto}
+.con-linha{grid-template-columns:84px 64px minmax(0,1fr) minmax(0,150px) auto}
+.man-linha:active,.con-linha:active{transform:scale(.995)}
+@media (hover:hover) and (pointer:fine){.man-linha:hover,.con-linha:hover{background:var(--bg-tabela-hover)}}
+.man-linha-data,.con-linha-data,.con-linha-por{font-size:12.5px;color:var(--slate)}
+.man-linha-servico{font-weight:650}
+.man-linha-desc,.con-linha-itens,.con-linha-por{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.man-linha-desc{color:var(--slate-2)}
+.man-linha-suite{font-size:12.5px;color:var(--slate)}
+@media (max-width:760px){
+  .man-linha{grid-template-columns:minmax(0,1fr) auto;padding:12px 4px}
+  .man-linha-servico{grid-column:1;grid-row:1}
+  .man-linha .btn-mini{grid-column:2;grid-row:1}
+  .man-linha-data{grid-column:1;grid-row:2}
+  .man-linha-suite{grid-column:2;grid-row:2;justify-self:end}
+  .man-linha-desc{grid-column:1/-1;grid-row:3;white-space:normal}
+  .con-linha{grid-template-columns:auto minmax(0,1fr) auto;padding:12px 4px}
+  .con-linha-data{grid-column:1;grid-row:1}
+  .con-linha .selo{grid-column:2;grid-row:1;justify-self:start}
+  .con-linha .btn-mini{grid-column:3;grid-row:1}
+  .con-linha-itens{grid-column:1/-1;grid-row:2;white-space:normal}
+  .con-linha-por{grid-column:1/-1;grid-row:3}
+}

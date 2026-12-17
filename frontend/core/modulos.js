@@ -7,7 +7,7 @@
     { id: 'pessoas', nome: 'Pessoas', telas: ['funcionarios'] },
     { id: 'estoque', nome: 'Estoque', telas: ['vencidos', 'produtos'] },
     { id: 'desempenho', nome: 'Desempenho', telas: ['revpar'] },
-    { id: 'sistema', nome: 'Sistema', telas: ['configuracao', 'usuarios', 'unidades', 'historico-exclusoes'] }
+    { id: 'sistema', nome: 'Sistema', telas: ['configuracao', 'usuarios', 'unidades', 'checklist-vistoria', 'historico-exclusoes'] }
   ];
 
   const telas = {
@@ -33,6 +33,7 @@
     configuracao: { nome: 'Primeiros passos', desenhar: ['desenharConfiguracao'], somenteAdmin: true },
     usuarios: { nome: 'Usuários e acessos', desenhar: ['desenharUsuarios'], somenteAdmin: true },
     unidades: { nome: 'Unidades', desenhar: ['desenharUnidades'], somenteAdmin: true },
+    'checklist-vistoria': { nome: 'Checklist de vistoria', desenhar: ['desenharGerenciarItensVistoria'], somenteAdmin: true },
     'historico-exclusoes': { nome: 'Histórico de exclusões', desenhar: ['desenharHistoricoExclusoes'], somenteAdmin: true }
   };
 
@@ -49,7 +50,7 @@
     financas:'financas',
     boletos:'financeiro', impostos:'financeiro', 'boletos-admin':'financeiro', 'notas-fiscais':'financeiro',
     funcionarios:'gestao', vencidos:'gestao', produtos:'gestao', revpar:'gestao',
-    configuracao:'sistema', usuarios:'sistema', unidades:'sistema', 'historico-exclusoes':'sistema'
+    configuracao:'sistema', usuarios:'sistema', unidades:'sistema', 'checklist-vistoria':'sistema', 'historico-exclusoes':'sistema'
   });
   const rotaAtual = () => decodeURIComponent(location.hash.replace(/^#\/?/, '').split('?')[0]);
 

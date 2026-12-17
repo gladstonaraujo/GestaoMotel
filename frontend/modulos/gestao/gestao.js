@@ -257,50 +257,21 @@ function fecharModalFunc(id,teclaFn){
   setTimeout(()=>modal.classList.add('oculto'),150);
 }
 
-/* ---------- abas ---------- */
-let abaFuncionarios='equipe';
-const ABAS_FUNC=['equipe','faltas','trocas'];
+/* ---------- abas (componente compartilhado: core/telas.js) ---------- */
+function mudarAbaFuncionarios(nome){ mudarAbaTela('funcionarios', nome); }
+registrarListaDaTela('funcionarios','faltas',()=>desenharFuncionarios());
 
-function posicionarIndicadorAbas(){
-  const barra=document.getElementById('abas-funcionarios');
-  const ind=document.getElementById('ind-abas-funcionarios');
-  const ativa=document.getElementById('aba-func-'+abaFuncionarios);
-  if(!barra || !ind || !ativa || !ativa.offsetWidth) return;
-  ind.style.setProperty('--x',ativa.offsetLeft+'px');
-  ind.style.setProperty('--w',ativa.offsetWidth+'px');
-  // a primeira posição não anima: o indicador não deve "voar" desde o zero
-  requestAnimationFrame(()=>ind.classList.add('pronto'));
+function passaFiltroFalta(fa){
+  const f=estadoTela('funcionarios').filtro;
+  if(!f) return true;
+  if(f.tipo==='pessoa') return fa.funcionarioId===f.valor;
+  if(f.tipo==='semjust') return !fa.justificada;
+  return true;
 }
-
-function mudarAbaFuncionarios(nome,foco){
-  if(!ABAS_FUNC.includes(nome)) return;
-  abaFuncionarios=nome;
-  ABAS_FUNC.forEach(n=>{
-    const aba=document.getElementById('aba-func-'+n);
-    const ativa=n===nome;
-    aba.setAttribute('aria-selected',ativa);
-    aba.tabIndex=ativa?0:-1;
-    document.getElementById('painel-func-'+n).classList.toggle('oculto',!ativa);
-    if(ativa && foco) aba.focus();
-  });
-  posicionarIndicadorAbas();
-}
-
-if(!window.__abasFuncionariosPreparadas){
-  window.__abasFuncionariosPreparadas=true;
-  // setas, Home e End navegam entre as abas (padrão WAI-ARIA)
-  document.addEventListener('keydown',e=>{
-    if(!e.target.closest?.('#abas-funcionarios')) return;
-    const i=ABAS_FUNC.indexOf(abaFuncionarios);
-    const destino={ArrowRight:(i+1)%ABAS_FUNC.length,ArrowLeft:(i+ABAS_FUNC.length-1)%ABAS_FUNC.length,Home:0,End:ABAS_FUNC.length-1}[e.key];
-    if(destino===undefined) return;
-    e.preventDefault();
-    mudarAbaFuncionarios(ABAS_FUNC[destino],true);
-  });
-  if(typeof ResizeObserver!=='undefined'){
-    const alvo=()=>document.getElementById('abas-funcionarios');
-    const espera=setInterval(()=>{ const b=alvo(); if(b){ clearInterval(espera); new ResizeObserver(posicionarIndicadorAbas).observe(b); } },300);
-  }
+function rotuloFiltroFalta(f){
+  if(f.tipo==='semjust') return 'Sem justificativa';
+  const func=AppEstado.dados.funcionarios.find(x=>x.id===f.valor);
+  return func ? func.nome : '(removido)';
 }
 
 /* ---------- métricas ---------- */
@@ -351,58 +322,54 @@ function desenharTrocasAtivas(){
   });
   itens.sort((a,b)=> a.agora!==b.agora ? (a.agora?-1:1) : (a.ordem<b.ordem?-1:1));
 
-  caixa.classList.toggle('oculto',!itens.length);
-  if(!itens.length){ caixa.innerHTML=''; return; }
-  const mostrados=itens.slice(0,3);
-  caixa.innerHTML = mostrados.map(({agora,t,dia})=>`
-    <div class="func-troca-ativa${agora?' agora':''}">
-      <span class="func-troca-estado">${agora?'<i class="func-ponto" aria-hidden="true"></i>Em andamento':'Próxima'}</span>
+  const agora=itens.filter(i=>i.agora), proximas=itens.filter(i=>!i.agora);
+  const linhaAgora=document.getElementById('func-trocas-agora');
+  if(linhaAgora){
+    linhaAgora.classList.toggle('oculto',!agora.length);
+    linhaAgora.innerHTML = agora.slice(0,2).map(({t})=>`
+      <button type="button" class="func-agora-item" data-click="mudarAbaTela('funcionarios','trocas')">
+        <i class="func-ponto" aria-hidden="true"></i>
+        <span><strong>Troca em andamento:</strong> ${esc(nomeFunc(t.funcionario1Id))} ⇄ ${esc(nomeFunc(t.funcionario2Id))} · plantão da ${t.turno==='dia'?'dia':'noite'}</span>
+      </button>`).join('') + (agora.length>2?`<small>+${agora.length-2} em andamento</small>`:'');
+  }
+  caixa.classList.toggle('oculto',!proximas.length);
+  if(!proximas.length){ caixa.innerHTML=''; return; }
+  caixa.innerHTML = proximas.slice(0,3).map(({t,dia})=>`
+    <div class="func-troca-ativa">
+      <span class="func-troca-estado">Próxima</span>
       <span class="func-troca-texto"><strong>${esc(nomeFunc(t.funcionario1Id))} ⇄ ${esc(nomeFunc(t.funcionario2Id))}</strong>
         <small>plantão da ${t.turno==='dia'?'dia (08h–20h)':'noite (20h–08h)'} · ${rotuloDia(dia)}</small></span>
-      <button type="button" class="func-atencao-acao neutro" data-click="mudarAbaFuncionarios('trocas')">Ver</button>
-    </div>`).join('') + (itens.length>3?`<p class="func-troca-mais">+${itens.length-3} ${itens.length-3===1?'outra troca próxima':'outras trocas próximas'}</p>`:'');
+    </div>`).join('') + (proximas.length>3?`<p class="func-troca-mais">+${proximas.length-3} ${proximas.length-3===1?'outra troca próxima':'outras trocas próximas'}</p>`:'');
 }
 
 function desenharDashboardFuncionarios(){
-  const aviso=document.getElementById('func-atencao');
-  if(!aviso || !usuario) return;
+  const faixa=document.getElementById('func-faixa');
+  if(!faixa || !usuario) return;
   const podeVer = podeVerDashboardsUsuario(usuario);
   document.getElementById('lateral-faltas')?.classList.toggle('oculto', !podeVer);
-  const faixa=document.getElementById('func-faixa');
-  faixa?.classList.toggle('oculto', !podeVer);
-  if(!podeVer){ aviso.classList.add('oculto'); return; }
+  faixa.classList.toggle('oculto', !podeVer);
+  if(!podeVer) return;
 
   const un=unidadeAtual();
-  const desde=diaMenos(29);
-  const faltasPeriodo=AppEstado.dados.faltas.filter(f=>f.unidade===un && f.data>=desde);
+  const faltasPeriodo=AppEstado.dados.faltas.filter(f=>f.unidade===un && noPeriodoOuMadrugada(f.data));
   const naoJustificadas=faltasPeriodo.filter(f=>!f.justificada).length;
-  const equipeN=AppEstado.dados.funcionarios.filter(f=>f.unidade===un).length;
-  const trocasPeriodo=AppEstado.dados.trocas.filter(t=>t.unidade===un && t.registradoEm>=desde);
-  const noite=trocasPeriodo.filter(t=>t.turno==='noite').length;
-  const celula=(n,rot,apoio)=>`<div class="func-faixa-item"><strong class="num">${n}</strong><span>${rot}${apoio?` <small>${apoio}</small>`:''}</span></div>`;
-  if(faixa) faixa.innerHTML =
-    celula(equipeN, equipeN===1?'ativo':'ativos','') +
-    celula(faltasPeriodo.length, faltasPeriodo.length===1?'falta':'faltas', naoJustificadas?`<span class="func-alerta">${naoJustificadas} sem justificativa</span>`:'') +
-    celula(trocasPeriodo.length, trocasPeriodo.length===1?'troca':'trocas', trocasPeriodo.length?`${trocasPeriodo.length-noite} dia · ${noite} noite`:'') +
-    '<span class="func-faixa-periodo">últimos 30 dias</span>';
-
-  // só aparece quando há algo a resolver; sem pendência, a tela fica limpa
-  aviso.classList.toggle('oculto', !naoJustificadas);
-  aviso.innerHTML = naoJustificadas ? `
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.01"/><path d="M10.3 3.9L2.4 17.5A2 2 0 004.1 20.5h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
-    <span><strong>${naoJustificadas} ${naoJustificadas===1?'falta sem justificativa':'faltas sem justificativa'}</strong> nos últimos 30 dias em ${esc(nomeUnidade(un))}.</span>
-    <button type="button" class="func-atencao-acao" data-click="mudarAbaFuncionarios('faltas')">Ver faltas</button>` : '';
+  const trocasPeriodo=AppEstado.dados.trocas.filter(t=>t.unidade===un && noPeriodoDoPainel(t.registradoEm));
+  const filtroAtivo=estadoTela('funcionarios').filtro;
+  faixa.innerHTML =
+      statTelaHTML(faltasPeriodo.length, faltasPeriodo.length===1?'falta no período':'faltas no período')
+    + `<button type="button" class="tl-stat-botao${filtroAtivo?.tipo==='semjust'?' ativo':''}" ${naoJustificadas?`title="Ver só as faltas sem justificativa" data-click="filtrarTela('funcionarios','semjust','1')"`:'disabled'}>${statTelaHTML(naoJustificadas,'sem justificativa', naoJustificadas?'ruim':'bom')}</button>`
+    + statTelaHTML(trocasPeriodo.length, trocasPeriodo.length===1?'troca no período':'trocas no período');
+  document.getElementById('n-func-faltas')?.classList.toggle('alerta', naoJustificadas>0);
 
   const contagemPorPessoa={};
   faltasPeriodo.forEach(f=>{
     const func=AppEstado.dados.funcionarios.find(x=>x.id===f.funcionarioId);
-    const nome=func?func.nome:'(removido)';
-    contagemPorPessoa[nome]=(contagemPorPessoa[nome]||0)+1;
+    const r=contagemPorPessoa[f.funcionarioId] || (contagemPorPessoa[f.funcionarioId]={chave:f.funcionarioId, nome:func?func.nome:'(removido)', valor:0});
+    r.valor++;
   });
-  const ranking=Object.entries(contagemPorPessoa).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  document.getElementById('ranking-faltas-funcionarios').innerHTML = ranking.length
-    ? barras(ranking.map(([nome,valor])=>({nome,valor})), ranking[0][1], 's', true)
-    : '<p class="func-lateral-vazio">Nenhuma falta no período.</p>';
+  const ranking=Object.values(contagemPorPessoa).sort((a,b)=>b.valor-a.valor).slice(0,6);
+  document.getElementById('ranking-faltas-funcionarios').innerHTML =
+    rankingFiltroHTML('funcionarios', ranking, 'pessoa', 'Nenhuma falta no período.', 'neutra');
 }
 
 function contagemAba(id,n){
@@ -428,10 +395,10 @@ function desenharFuncionarios(){
   const trocasUnidade=AppEstado.dados.trocas.filter(t=>t.unidade===un);
 
   contagemAba('equipe',equipeTotal.length);
-  contagemAba('faltas',faltasUnidade.filter(f=>f.data>=desde).length);
+  contagemAba('faltas',faltasUnidade.filter(f=>noPeriodoOuMadrugada(f.data)).length);
   contagemAba('trocas',trocasUnidade.length);
-  document.querySelectorAll('#painel-func-equipe .btn-salvar').forEach(b=>b.classList.toggle('oculto',!gerir));
-  document.querySelector('#painel-func-equipe .func-busca').classList.toggle('oculto',equipeTotal.length===0);
+  document.querySelectorAll('#tl-funcionarios-painel-equipe .btn-salvar').forEach(b=>b.classList.toggle('oculto',!gerir));
+  document.querySelector('#tl-funcionarios-painel-equipe .func-busca').classList.toggle('oculto',equipeTotal.length===0);
 
   const lista=document.getElementById('tab-funcionarios');
   if(!equipeTotal.length){
@@ -445,7 +412,7 @@ function desenharFuncionarios(){
     + equipe.map(f=>{
       const qtd=faltasUnidade.filter(fa=>fa.funcionarioId===f.id && fa.data>=desde).length;
       const tom=tomAvatar(f.nome); // número de 0 a 4, nunca texto livre
-      return `<div class="func-linha${f.id===destaqueNovoFunc?' novo':''}">
+      return `<div class="func-linha${f.id===destaqueNovoFunc?' novo':''} linha-detalhe" tabindex="0" data-click="abrirDetalhe('funcionario', '${escArg(f.id)}')">
         <span class="func-avatar tom-${tom}" aria-hidden="true">${esc(iniciaisNome(f.nome))}</span>
         <span class="func-id"><strong>${esc(f.nome)}</strong><small>${esc(nomeCargo(f.cargo))}</small></span>
         <span class="func-tel">${esc(f.telefone||'—')}</span>
@@ -459,15 +426,20 @@ function desenharFuncionarios(){
   // faltas
   const semEquipe=equipeTotal.length===0;
   document.getElementById('btn-nova-falta').classList.toggle('oculto',semEquipe);
-  const faltas=AppEstado.dados.faltas.map((fa,i)=>({...fa,indiceReal:i}))
-    .filter(fa=>fa.unidade===un).sort((a,b)=>a.data<b.data?1:-1);
+  const estadoF=estadoTela('funcionarios');
+  const faltasPeriodo=AppEstado.dados.faltas.map((fa,i)=>({...fa,indiceReal:i}))
+    .filter(fa=>fa.unidade===un && noPeriodoOuMadrugada(fa.data)).sort((a,b)=>a.data<b.data?1:-1);
+  const faltas=faltasPeriodo.filter(passaFiltroFalta);
+  document.getElementById('sub-faltas').textContent = semEquipe ? 'Registro de ausências, com atestado quando houver.'
+    : `${nomeUnidade(un)} · ${rotuloPeriodoDoPainel()} · ${faltas.length} ${faltas.length===1?'falta':'faltas'}`;
+  desenharControlesDaLista('funcionarios', estadoF.filtro?rotuloFiltroFalta(estadoF.filtro):'', faltas.length);
   document.getElementById('tab-faltas').innerHTML = semEquipe
     ? estadoVazioFunc({icone:'falta',titulo:'Cadastre a equipe primeiro',texto:'Para registrar uma falta é preciso ter o funcionário cadastrado.',acao:"mudarAbaFuncionarios('equipe')",rotuloAcao:'Ir para a equipe'})
-    : faltas.length ? faltas.map(fa=>{
+    : faltas.length ? faltas.slice(0,estadoF.limite).map(fa=>{
       const f=AppEstado.dados.funcionarios.find(x=>x.id===fa.funcionarioId);
       const legenda=`Atestado · ${f?f.nome:''} · ${dataBr(fa.data)}`;
       const fotos=(fa.fotos||[]).map(u=>`<img class="miniatura-tab" src="${esc(u)}" alt="Atestado" data-click="abrirLightbox('${escArg(u)}','${escArg(legenda)}')">`).join('');
-      return `<div class="func-linha func-linha-evento${fa.id===destaqueNovoFunc?' novo':''}">
+      return `<div class="func-linha func-linha-evento${fa.id===destaqueNovoFunc?' novo':''} linha-detalhe" tabindex="0" data-click="abrirDetalhe('falta', '${escArg(fa.id)}')">
         ${blocoData(fa.data)}
         <span class="func-id"><strong>${esc(f?f.nome:'(removido)')}</strong><small>${esc(fa.motivo)}</small></span>
         <span class="func-fotos-linha">${fotos}</span>
@@ -475,10 +447,11 @@ function desenharFuncionarios(){
         <span class="func-acoes"><button type="button" class="func-acao perigo" data-click="excluirFalta(${fa.indiceReal})" title="Excluir" aria-label="Excluir falta">${svgFunc('excluir')}</button></span>
       </div>`;
     }).join('')
-    : estadoVazioFunc({icone:'falta',titulo:'Nenhuma falta registrada',texto:'Quando alguém faltar, registre aqui para acompanhar o histórico.',acao:'abrirDialogFalta()',rotuloAcao:'Registrar falta'});
+    : estadoF.filtro ? estadoVazioFunc({icone:'falta',titulo:'Nenhuma falta com esse filtro',texto:'Remova o filtro para ver as outras faltas do período.'})
+    : estadoVazioFunc({icone:'falta',titulo:'Nenhuma falta no período',texto:'Quando alguém faltar, registre aqui para acompanhar o histórico.',acao:'abrirDialogFalta()',rotuloAcao:'Registrar falta'});
 
   destaqueNovoFunc=null;
-  posicionarIndicadorAbas();
+  mudarAbaTela('funcionarios', estadoTela('funcionarios').aba||'equipe');
 }
 
 /* =========== TROCA DE PLANTÃO =========== */
@@ -610,7 +583,7 @@ function desenharTrocas(){
     ? estadoVazioFunc({icone:'troca',titulo:'Uma troca precisa de duas pessoas',texto:'Cadastre pelo menos dois funcionários nesta unidade para registrar trocas de plantão.',acao:"mudarAbaFuncionarios('equipe')",rotuloAcao:'Ir para a equipe'})
     : lista.length ? lista.map(t=>{
       const legenda=`Troca · ${nomeFunc(t.funcionario1Id)} x ${nomeFunc(t.funcionario2Id)}`;
-      return `<div class="func-linha func-linha-troca${t.id===destaqueNovoFunc?' novo':''}">
+      return `<div class="func-linha func-linha-troca${t.id===destaqueNovoFunc?' novo':''} linha-detalhe" tabindex="0" data-click="abrirDetalhe('troca', '${escArg(t.id)}')">
         <span class="selo ${t.turno}">${t.turno==='dia'?'Dia':'Noite'}</span>
         <span class="func-id func-par">
           <strong>${esc(nomeFunc(t.funcionario1Id))} <span class="func-seta" aria-label="troca com">⇄</span> ${esc(nomeFunc(t.funcionario2Id))}</strong>
@@ -706,90 +679,87 @@ async function excluirProdutoVencido(id){
   desenharProdutosVencidos();
 }
 
+function passaFiltroVencido(p){
+  const f=estadoTela('vencidos').filtro;
+  if(!f) return true;
+  if(f.tipo==='produto') return p.produto===f.valor;
+  if(f.tipo==='motivo') return p.motivoTipo===f.valor;
+  return true;
+}
+function rotuloFiltroVencido(f){
+  return f.tipo==='motivo' ? nomeMotivoVencido(f.valor) : f.valor;
+}
+function vencidosDoPeriodo(){
+  const un=unidadeAtual();
+  return AppEstado.dados.produtosVencidos.filter(p=>p.unidade===un && noPeriodoOuMadrugada(p.registradoEm))
+    .slice().sort((a,b)=> a.registradoEm<b.registradoEm?1:-1);
+}
+
 function desenharDashboardVencidos(){
   const painel=document.getElementById('grade-stats-vencidos');
   if(!painel || !usuario) return;
   const podeVer = podeVerDashboardsUsuario(usuario);
-  const secao=painel.closest('.painel');
-  if(secao) secao.classList.toggle('oculto', !podeVer);
+  document.getElementById('tl-vencidos-aba-analise').classList.toggle('oculto', !podeVer);
   if(!podeVer) return;
 
   const un=unidadeAtual();
-  const desde=diaMenos(29);
-  const lista=AppEstado.dados.produtosVencidos.filter(p=>p.unidade===un && p.registradoEm>=desde);
+  const lista=vencidosDoPeriodo();
   const totalItens=lista.reduce((s,p)=>s+p.quantidade,0);
   const totalPrejuizo=lista.reduce((s,p)=>s+p.prejuizo,0);
   const porVencido=lista.filter(p=>p.motivoTipo==='vencido').length;
-
   const porAvariado=lista.filter(p=>p.motivoTipo==='avariado').length;
   const porPerdido=lista.filter(p=>p.motivoTipo==='perdido').length;
 
-  document.getElementById('sub-dashboard-vencidos').textContent = `${nomeUnidade(un)} · últimos 30 dias`;
-  painel.innerHTML = [
-    cartaoKpi({
-      rotulo:'Prejuízo estimado',
-      valor:fmt(totalPrejuizo),
-      destaque:true,
-      classeValor:totalPrejuizo > 0 ? 'negativo' : 'positivo',
-      apoio:totalPrejuizo > 0 ? `${totalItens} item(ns) perdido(s)` : 'sem perdas no período'
-    }),
-    cartaoKpi({
-      rotulo:'Itens perdidos',
-      valor:String(totalItens),
-      classeValor:totalItens > 0 ? 'negativo' : 'positivo',
-      apoio:`${lista.length} ocorrência(s) registrada(s)`
-    }),
-    cartaoKpi({
-      rotulo:'Por vencimento',
-      valor:String(porVencido),
-      apoio:lista.length ? `${Math.round((porVencido / lista.length) * 100)}% das ocorrências` : 'nenhuma perda'
-    }),
-    cartaoKpi({
-      rotulo:'Avariados / Perdidos',
-      valor:String(porAvariado + porPerdido),
-      apoio:`${porAvariado} avariado(s) · ${porPerdido} perdido(s)`
-    })
-  ].join('');
+  document.getElementById('sub-dashboard-vencidos').textContent = `${nomeUnidade(un)} · ${rotuloPeriodoDoPainel()}`;
+  painel.innerHTML =
+      statTelaHTML(fmt(totalPrejuizo),'prejuízo estimado', totalPrejuizo>0?'ruim':'bom')
+    + statTelaHTML(totalItens,'itens perdidos', totalItens>0?'ruim':'bom')
+    + statTelaHTML(porVencido,'por vencimento')
+    + statTelaHTML(porAvariado+porPerdido,`${porAvariado} avariados · ${porPerdido} perdidos`);
 
-  const contagemProduto={};
+  const porProduto={};
   lista.forEach(p=>{
-    contagemProduto[p.produto]=(contagemProduto[p.produto]||0)+p.quantidade;
+    const r=porProduto[p.produto] || (porProduto[p.produto]={chave:p.produto, nome:p.produto, valor:0});
+    r.valor+=p.quantidade;
   });
-  const ranking=Object.entries(contagemProduto).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  const maior=ranking.length ? ranking[0][1] : 1;
-  document.getElementById('ranking-produtos-vencidos').innerHTML = ranking.length
-    ? barras(ranking.map(([nome,valor])=>({nome,valor})), maior, 's', false)
-    : '<div class="vazio">Nenhum produto vencido no período.</div>';
+  const ordenar=(a,b)=>b.valor-a.valor;
+  document.getElementById('ranking-produtos-vencidos').innerHTML = rankingFiltroHTML('vencidos',
+    Object.values(porProduto).sort(ordenar).slice(0,6), 'produto', 'Nenhum produto no período.', 'neutra');
+  const motivos=['vencido','avariado','perdido'].map(m=>({chave:m, nome:nomeMotivoVencido(m), valor:lista.filter(p=>p.motivoTipo===m).length}))
+    .filter(m=>m.valor).sort(ordenar);
+  document.getElementById('ranking-motivos-vencidos').innerHTML = rankingFiltroHTML('vencidos', motivos, 'motivo', 'Nenhuma ocorrência no período.', 'neutra');
+}
+
+function desenharListaVencidos(){
+  const estado=estadoTela('vencidos');
+  const todas=vencidosDoPeriodo();
+  const lista=todas.filter(passaFiltroVencido);
+  document.getElementById('ven-n-registros').textContent = todas.length || '';
+  document.getElementById('sub-vencidos').textContent =
+    `${nomeUnidade(unidadeAtual())} · ${rotuloPeriodoDoPainel()} · ${lista.length} ${lista.length===1?'registro':'registros'}`;
+  document.getElementById('lista-vencidos').innerHTML = lista.length ? lista.slice(0,estado.limite).map(p=>{
+    const legenda=`${p.produto} · ${nomeMotivoVencido(p.motivoTipo)} · qtd ${p.quantidade}`;
+    const foto=p.foto?`<img class="miniatura-tab" src="${esc(p.foto)}" alt="Produto" data-click="abrirLightbox('${escArg(p.foto)}','${escArg(legenda)}')">`:'';
+    return `<div class="ven-linha linha-detalhe" tabindex="0" role="button" data-click="abrirDetalhe('produtoVencido', '${escArg(p.id)}')">
+      <span class="ven-linha-data">${dataBr(p.registradoEm)}</span>
+      <span class="ven-linha-produto">${esc(p.produto)}</span>
+      <span class="selo-status ${p.motivoTipo}">${nomeMotivoVencido(p.motivoTipo)}</span>
+      <span class="ven-linha-qtd num">${p.quantidade} un.</span>
+      <span class="ven-linha-valor num">${p.prejuizo?fmt(p.prejuizo):'—'}</span>
+      <span class="ven-linha-fim">${foto}<button class="btn-mini" data-click="excluirProdutoVencido('${escArg(p.id)}')">Excluir</button></span>
+    </div>`;
+  }).join('')
+    : `<div class="vazio">${estado.filtro?'Nenhum registro com esse filtro no período.':'Nenhum produto vencido registrado nesta unidade no período.'}</div>`;
+  desenharControlesDaLista('vencidos', estado.filtro?rotuloFiltroVencido(estado.filtro):'', lista.length);
 }
 
 function desenharProdutosVencidos(){
   desenharDashboardVencidos();
-  const datalist = document.getElementById('lista-produtos-vencidos');
-  if(datalist){
-    const prods = (AppEstado.dados.produtos||[]).filter(p=>p.ativo);
-    datalist.innerHTML = prods.map(p => {
-      const precoTxt = p.precoCusto > 0 ? ` (Custo R$ ${p.precoCusto.toFixed(2)})` : '';
-      return `<option value="${esc(p.nome)}">${esc(p.categoria || 'Geral')}${precoTxt}</option>`;
-    }).join('');
-  }
-  const un=unidadeAtual();
-  const lista=AppEstado.dados.produtosVencidos.filter(p=>p.unidade===un)
-    .slice().sort((a,b)=> a.registradoEm<b.registradoEm?1:-1);
-
-  document.getElementById('tab-vencidos').innerHTML = lista.length ? lista.map(p=>{
-    const legenda=`${p.produto} · ${nomeMotivoVencido(p.motivoTipo)} · qtd ${p.quantidade}`;
-    return `<tr>
-      <td>${dataBr(p.registradoEm)}</td>
-      <td>${esc(p.produto)}</td>
-      <td><span class="selo-status ${p.motivoTipo}">${nomeMotivoVencido(p.motivoTipo)}</span></td>
-      <td class="n num">${p.quantidade}</td>
-      <td>${p.validade?dataBr(p.validade):'—'}</td>
-      <td class="n num">${p.prejuizo?fmt(p.prejuizo):'—'}</td>
-      <td>${p.foto?`<img class="miniatura-tab" src="${esc(p.foto)}" alt="Produto" data-click="abrirLightbox('${escArg(p.foto)}','${escArg(legenda)}')">`:'<span class="tracinho">—</span>'}</td>
-      <td class="n"><button class="btn-mini" data-click="excluirProdutoVencido('${escArg(p.id)}')">Excluir</button></td>
-    </tr>`;
-  }).join('') : '<tr><td colspan="8" class="vazio">Nenhum produto vencido registrado nesta unidade.</td></tr>';
+  desenharListaVencidos();
+  prepararComboProdutos('fv-produto','precoCusto');
+  mudarAbaTela('vencidos', estadoTela('vencidos').aba||'registrar');
 }
+registrarListaDaTela('vencidos','registros',()=>desenharListaVencidos());
 
 /* =========== CATÁLOGO DE PRODUTOS =========== */
 function popularSelectCategoriasFormProduto(categoriaSelecionada = ''){
@@ -1026,23 +996,8 @@ async function salvarProdutoCatalogo(){
   }
 }
 
-let paginaAtualProdutos = 1;
-let itensPorPaginaProdutos = 10;
-
 function filtrarProdutosCatalogo(){
-  paginaAtualProdutos = 1;
-  desenharProdutosCatalogo();
-}
-
-function mudarItensPorPaginaProdutos(){
-  const val = document.getElementById('filtro-prod-itens-pagina')?.value;
-  itensPorPaginaProdutos = val === 'todos' ? 'todos' : (parseInt(val, 10) || 10);
-  paginaAtualProdutos = 1;
-  desenharProdutosCatalogo();
-}
-
-function mudarPaginaProdutos(delta){
-  paginaAtualProdutos += delta;
+  estadoTela('produtos').limite=12;
   desenharProdutosCatalogo();
 }
 
@@ -1050,14 +1005,10 @@ function limparFiltrosProdutosCatalogo(){
   const elBusca = document.getElementById('filtro-prod-busca');
   const elStatus = document.getElementById('filtro-prod-status');
   const elCat = document.getElementById('filtro-prod-categoria');
-  const elQtd = document.getElementById('filtro-prod-itens-pagina');
   if(elBusca) elBusca.value = '';
   if(elStatus) elStatus.value = 'ativo';
   if(elCat) elCat.value = 'todas';
-  if(elQtd) elQtd.value = '10';
-  itensPorPaginaProdutos = 10;
-  paginaAtualProdutos = 1;
-  desenharProdutosCatalogo();
+  filtrarProdutosCatalogo();
 }
 
 function atualizarSelectCategoriasProdutos(categorias, selecionada){
@@ -1073,16 +1024,13 @@ function atualizarSelectCategoriasProdutos(categorias, selecionada){
   }
 }
 
-function desenharProdutosCatalogo(){
-  const listaCompleta = AppEstado.dados.produtos || [];
-  const contagemEl = document.getElementById('contagem-produtos-cadastrados');
-  if(contagemEl){
-    const ativos = listaCompleta.filter(p => p.ativo).length;
-    contagemEl.textContent = `${ativos} produto(s) ativo(s) de ${listaCompleta.length} cadastrado(s)`;
-  }
+registrarListaDaTela('produtos','catalogo',()=>desenharProdutosCatalogo());
 
-  const tbody = document.getElementById('tab-produtos-catalogo');
-  if(!tbody) return;
+function desenharProdutosCatalogo(){
+  const estado=estadoTela('produtos');
+  const listaCompleta = AppEstado.dados.produtos || [];
+  const lista = document.getElementById('lista-produtos-catalogo');
+  if(!lista) return;
 
   // Atualiza opções do combo de categoria (tabela de categorias + produtos)
   const catsCadastradas = (AppEstado.dados.categoriasProdutos || []).map(c => c.nome);
@@ -1091,6 +1039,13 @@ function desenharProdutosCatalogo(){
     ...listaCompleta.map(p => (p.categoria || 'Geral').trim()).filter(Boolean)
   ])).sort();
   atualizarSelectCategoriasProdutos(categoriasUnicas);
+  // clique numa barra da aba Categorias: vira o filtro de categoria do catálogo
+  if(estado.filtro?.tipo==='categoria'){
+    const sel=document.getElementById('filtro-prod-categoria');
+    if(sel && categoriasUnicas.includes(estado.filtro.valor)) sel.value=estado.filtro.valor;
+    const st=document.getElementById('filtro-prod-status'); if(st) st.value='ativo';
+    estado.filtro=null;
+  }
 
   // Parâmetros de filtro e busca
   const termoBusca = (document.getElementById('filtro-prod-busca')?.value || '').trim().toLowerCase();
@@ -1108,70 +1063,46 @@ function desenharProdutosCatalogo(){
     return true;
   });
 
-  const temFiltroAtivo = termoBusca !== '' || filtroStatus !== 'ativo' || filtroCategoria !== 'todas';
-  const elResumo = document.getElementById('resumo-filtros-produtos');
-  if(elResumo){
-    if(temFiltroAtivo){
-      elResumo.textContent = `Exibindo ${listaFiltrada.length} de ${listaCompleta.length} produto(s) localizado(s)`;
-      elResumo.classList.remove('oculto');
-    } else {
-      elResumo.textContent = '';
-      elResumo.classList.add('oculto');
-    }
-  }
+  const ativos = listaCompleta.filter(p => p.ativo).length;
+  document.getElementById('prod-n-catalogo').textContent = ativos || '';
+  document.getElementById('grade-stats-produtos').innerHTML =
+      statTelaHTML(ativos,'produtos ativos')
+    + statTelaHTML(listaCompleta.length-ativos,'inativos')
+    + statTelaHTML(categoriasUnicas.length,'categorias');
+  document.getElementById('contagem-produtos-cadastrados').textContent =
+    `${listaFiltrada.length} ${listaFiltrada.length===1?'produto':'produtos'}${listaFiltrada.length!==listaCompleta.length?' de '+listaCompleta.length:''}`;
 
+  // aba Categorias: produtos ativos por categoria
+  const porCategoria={};
+  listaCompleta.filter(p=>p.ativo).forEach(p=>{
+    const c=(p.categoria||'Geral').trim();
+    const r=porCategoria[c] || (porCategoria[c]={chave:c, nome:c, valor:0});
+    r.valor++;
+  });
+  document.getElementById('ranking-categorias-produtos').innerHTML = rankingFiltroHTML('produtos',
+    Object.values(porCategoria).sort((a,b)=>b.valor-a.valor), 'categoria', 'Nenhum produto ativo cadastrado.', 'neutra');
+
+  const maisEl = document.getElementById('tl-produtos-mais');
   if(!listaFiltrada.length){
-    const msgVazio = listaCompleta.length === 0
-      ? 'Nenhum produto cadastrado no catálogo.'
-      : 'Nenhum produto encontrado com os filtros selecionados.';
-    tbody.innerHTML = `<tr><td colspan="6" class="vazio">${msgVazio}</td></tr>`;
-    document.getElementById('paginacao-produtos')?.classList.add('oculto');
+    lista.innerHTML = `<div class="vazio">${listaCompleta.length === 0 ? 'Nenhum produto cadastrado no catálogo.' : 'Nenhum produto encontrado com os filtros selecionados.'}</div>`;
+    maisEl?.classList.add('oculto');
+    mudarAbaTela('produtos', estado.aba||'catalogo');
     return;
   }
-
-  // Paginação
-  const porPagina = itensPorPaginaProdutos === 'todos' ? listaFiltrada.length : itensPorPaginaProdutos;
-  const totalPaginas = Math.max(1, Math.ceil(listaFiltrada.length / porPagina));
-  if(paginaAtualProdutos > totalPaginas) paginaAtualProdutos = totalPaginas;
-  if(paginaAtualProdutos < 1) paginaAtualProdutos = 1;
-
-  const inicio = (paginaAtualProdutos - 1) * porPagina;
-  const fim = Math.min(inicio + porPagina, listaFiltrada.length);
-  const paginaItens = listaFiltrada.slice(inicio, fim);
-
-  tbody.innerHTML = paginaItens.map(p => `
-    <tr>
-      <td><strong>${esc(p.nome)}</strong></td>
-      <td><span class="selo neutro">${esc(p.categoria||'Geral')}</span></td>
-      <td class="n num">${p.precoCusto > 0 ? fmt(p.precoCusto) : '—'}</td>
-      <td class="n num">${p.precoVenda > 0 ? fmt(p.precoVenda) : '—'}</td>
-      <td>
-        <span class="selo-status ${p.ativo ? 'pago' : 'atrasado'}">
-          ${p.ativo ? 'Ativo' : 'Inativo'}
-        </span>
-      </td>
-      <td class="n">
+  lista.innerHTML = listaFiltrada.slice(0,estado.limite).map(p => `
+    <div class="prd-linha linha-detalhe${p.ativo?'':' inativo'}" tabindex="0" role="button" data-click="abrirDetalhe('produto', '${escArg(p.id)}')">
+      <span class="prd-linha-nome">${esc(p.nome)}</span>
+      <span class="selo neutro">${esc(p.categoria||'Geral')}</span>
+      <span class="prd-linha-preco num"><small>custo</small> ${p.precoCusto > 0 ? fmt(p.precoCusto) : '—'}</span>
+      <span class="prd-linha-preco num"><small>venda</small> ${p.precoVenda > 0 ? fmt(p.precoVenda) : '—'}</span>
+      <span class="selo-status ${p.ativo ? 'pago' : 'atrasado'}">${p.ativo ? 'Ativo' : 'Inativo'}</span>
+      <span class="prd-linha-fim">
         <button class="btn-mini" data-click="editarProdutoCatalogo('${escArg(p.id)}')">Editar</button>
-        <button class="btn-mini" data-click="alternarStatusProduto('${escArg(p.id)}', ${!p.ativo})">
-          ${p.ativo ? 'Inativar' : 'Ativar'}
-        </button>
-      </td>
-    </tr>
-  `).join('');
-
-  // Atualiza controles da barra de paginação abaixo da tabela
-  const pagEl = document.getElementById('paginacao-produtos');
-  if(pagEl){
-    pagEl.classList.remove('oculto');
-    const infoEl = document.getElementById('info-paginacao-produtos');
-    if(infoEl) infoEl.textContent = `Mostrando ${inicio + 1}–${fim} de ${listaFiltrada.length} produto(s)`;
-    const txtPag = document.getElementById('texto-pagina-prod');
-    if(txtPag) txtPag.textContent = `Página ${paginaAtualProdutos} de ${totalPaginas}`;
-    const btnAnt = document.getElementById('btn-pag-prod-ant');
-    const btnProx = document.getElementById('btn-pag-prod-prox');
-    if(btnAnt) btnAnt.disabled = paginaAtualProdutos <= 1;
-    if(btnProx) btnProx.disabled = paginaAtualProdutos >= totalPaginas;
-  }
+        <button class="btn-mini" data-click="alternarStatusProduto('${escArg(p.id)}', ${!p.ativo})">${p.ativo ? 'Inativar' : 'Ativar'}</button>
+      </span>
+    </div>`).join('');
+  maisEl?.classList.toggle('oculto', listaFiltrada.length<=estado.limite);
+  mudarAbaTela('produtos', estado.aba||'catalogo');
 }
 
 /* =========== CONFIGURAÇÃO DE SUÍTES =========== */
@@ -1372,6 +1303,13 @@ function desenharAnaliseRevpar(){
   const tab=document.getElementById('tab-analise-revpar');
   if(!tab) return;
 
+  const faixa=document.getElementById('grade-stats-revpar');
+  if(faixa) faixa.innerHTML = ultimo
+    ? statTelaHTML(fmt(ultimo.revparGeral),'RevPAR')
+      + statTelaHTML(fmt(ultimo.trevpar),'TrevPAR')
+      + statTelaHTML(fmt(ultimo.ticketMedioGeral),'ticket médio')
+      + statTelaHTML(ultimo.usosTotal,'usos no período')
+    : '';
   if(!ultimo){
     document.getElementById('sub-analise-revpar').textContent = nomeUnidade(un)+' · nenhum período registrado ainda.';
     tab.innerHTML='<tr><td colspan="6" class="vazio">Preencha um período acima pra ver a análise por categoria.</td></tr>';
@@ -1450,8 +1388,9 @@ function desenharRevpar(){
   const un=unidadeAtual();
   document.getElementById('titulo-revpar').textContent='Períodos registrados — '+nomeUnidade(un);
   const lista=AppEstado.dados.revparRegistros.filter(r=>r.unidade===un).slice().sort((a,b)=> a.registradoEm<b.registradoEm?1:-1);
+  document.getElementById('rev-n-periodos').textContent=lista.length||'';
   document.getElementById('tab-revpar').innerHTML = lista.length ? lista.map(r=>`
-    <tr>
+    <tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('revpar', '${escArg(r.id)}')">
       <td>${dataBr(r.inicio)} a ${dataBr(r.fim)}</td>
       <td class="n num">${r.quantidadeTotal}</td>
       <td class="n num">${fmt(r.faturadoTotal)}</td>
@@ -1459,4 +1398,132 @@ function desenharRevpar(){
       <td class="n neutro-forte num">${fmt(r.trevpar)}</td>
       <td class="n"><button class="btn-mini" data-click="excluirRevpar('${escArg(r.id)}')">Excluir</button></td>
     </tr>`).join('') : '<tr><td colspan="6" class="vazio">Nenhum período registrado ainda.</td></tr>';
+  mudarAbaTela('revpar', estadoTela('revpar').aba||'registrar');
 }
+
+/* =========== VISUALIZAÇÃO (dialog de detalhes) =========== */
+registrarDetalhe('produtoVencido', id=>{
+  const p=AppEstado.dados.produtosVencidos.find(x=>x.id===id);
+  if(!p) return null;
+  return {
+    tipo:nomeMotivoVencido(p.motivoTipo), titulo:p.produto, destaque:p.prejuizo ? fmt(p.prejuizo) : '', tomDestaque:'vermelho',
+    campos:[
+      {r:'Unidade', v:nomeUnidade(p.unidade)},
+      {r:'Motivo', v:nomeMotivoVencido(p.motivoTipo)},
+      {r:'Quantidade', v:String(p.quantidade)},
+      {r:'Validade', v:p.validade ? dataBr(String(p.validade).slice(0,10)) : '—'},
+      {r:'Prejuízo', v:p.prejuizo ? fmt(p.prejuizo) : '—'},
+      {r:'Registrado em', v:dataBr(String(p.registradoEm).slice(0,10))},
+      {r:'Registrado por', v:p.criadoPor||'—'}
+    ],
+    foto:p.foto, rotuloFoto:'Foto do produto', legenda:`${p.produto} · ${nomeMotivoVencido(p.motivoTipo)} · qtd ${p.quantidade}`
+  };
+});
+
+registrarDetalhe('produto', id=>{
+  const p=(AppEstado.dados.produtos||[]).find(x=>x.id===id);
+  if(!p) return null;
+  const margem=p.precoCusto>0 && p.precoVenda>0 ? `${fmt(p.precoVenda-p.precoCusto)} (${Math.round((p.precoVenda-p.precoCusto)/p.precoCusto*100)}% sobre o custo)` : '';
+  return {
+    tipo:'Produto do catálogo', titulo:p.nome,
+    campos:[
+      {r:'Categoria', v:p.categoria||'Geral'},
+      {r:'Situação', v:p.ativo?'Ativo':'Inativo', tom:p.ativo?'verde':'vermelho'},
+      {r:'Preço de custo', v:p.precoCusto>0 ? fmt(p.precoCusto) : '—'},
+      {r:'Preço de venda', v:p.precoVenda>0 ? fmt(p.precoVenda) : '—'},
+      {r:'Margem por unidade', v:margem, largo:true},
+      {r:'Cadastrado em', v:p.criadoEm ? dataBr(String(p.criadoEm).slice(0,10)) : ''}
+    ]
+  };
+});
+
+registrarDetalhe('revpar', id=>{
+  const r=AppEstado.dados.revparRegistros.find(x=>x.id===id);
+  if(!r) return null;
+  return {
+    tipo:'RevPAR / TrevPAR', titulo:`${dataBr(r.inicio)} a ${dataBr(r.fim)}`, destaque:fmt(r.revparGeral),
+    campos:[
+      {r:'Unidade', v:nomeUnidade(r.unidade)},
+      {r:'Período', v:`${r.dias} dia(s)`},
+      {r:'Suítes', v:String(r.quantidadeTotal)},
+      {r:'Usos', v:String(r.usosTotal)},
+      {r:'Faturado em diárias', v:fmt(r.faturadoTotal)},
+      {r:'Receita extra', v:fmt(r.receitaExtra)},
+      {r:'Ocupação média', v:`${(r.ocupacaoMediaGeral*100).toFixed(1).replace('.',',')}%`},
+      {r:'Ticket médio', v:fmt(r.ticketMedioGeral)},
+      {r:'RevPAR geral', v:fmt(r.revparGeral)},
+      {r:'TrevPAR', v:fmt(r.trevpar)},
+      ...r.porCategoria.map(c=>({r:c.categoria, v:`${c.quantidade} suíte(s) · ${c.usos} uso(s) · ${fmt(c.faturado)} · RevPAR ${fmt(c.revpar)}`, largo:true})),
+      {r:'Registrado por', v:r.criadoPor||'—'}
+    ]
+  };
+});
+
+registrarDetalhe('funcionario', id=>{
+  const f=AppEstado.dados.funcionarios.find(x=>x.id===id);
+  if(!f) return null;
+  const desde=diaMenos(29);
+  const faltas=AppEstado.dados.faltas.filter(x=>x.funcionarioId===f.id);
+  const trocas=AppEstado.dados.trocas.filter(t=>t.funcionario1Id===f.id || t.funcionario2Id===f.id);
+  let idade='';
+  if(f.dataNascimento){
+    const n=String(f.dataNascimento).slice(0,10), h=hoje();
+    const anos=Number(h.slice(0,4))-Number(n.slice(0,4)) - (h.slice(5)<n.slice(5)?1:0);
+    idade=`${dataBr(n)} (${anos} anos)`;
+  }
+  return {
+    tipo:'Funcionário', titulo:f.nome, avatar:f.nome,
+    campos:[
+      {r:'Cargo', v:nomeCargo(f.cargo)},
+      {r:'Unidade', v:nomeUnidade(f.unidade)},
+      {r:'Telefone', v:f.telefone||'—'},
+      {r:'CPF', v:f.documento||'—'},
+      {r:'Nascimento', v:idade||'—'},
+      {r:'Admissão', v:f.dataAdmissao ? dataBr(String(f.dataAdmissao).slice(0,10)) : '—'},
+      {r:'Faltas (30 dias)', v:String(faltas.filter(x=>x.data>=desde).length)},
+      {r:'Faltas (total)', v:String(faltas.length)},
+      {r:'Trocas de plantão', v:String(trocas.length)},
+      {r:'Cadastrado por', v:f.criadoPor||'—'}
+    ]
+  };
+});
+
+registrarDetalhe('falta', id=>{
+  const fa=AppEstado.dados.faltas.find(x=>x.id===id);
+  if(!fa) return null;
+  const f=AppEstado.dados.funcionarios.find(x=>x.id===fa.funcionarioId);
+  const fotos=fa.fotos||[];
+  return {
+    tipo:'Falta', titulo:f?f.nome:'(funcionário removido)',
+    campos:[
+      {r:'Data da falta', v:dataBr(fa.data)},
+      {r:'Unidade', v:nomeUnidade(fa.unidade)},
+      {r:'Situação', v:fa.justificada?'Justificada':'Sem justificativa', tom:fa.justificada?'verde':'vermelho'},
+      {r:'Cargo', v:f?nomeCargo(f.cargo):''},
+      {r:'Motivo', v:fa.motivo, largo:true},
+      {r:'Atestados anexados', v:fotos.length>1 ? `${fotos.length} (mostrando o primeiro; os demais abrem na lista)` : ''},
+      {r:'Registrada por', v:fa.criadoPor||'—'},
+      {r:'Registrada em', v:dataHoraBr(fa.registradoEm)}
+    ],
+    foto:fotos[0]||'', rotuloFoto:'Atestado', legenda:`Atestado · ${f?f.nome:''} · ${dataBr(fa.data)}`
+  };
+});
+
+registrarDetalhe('troca', id=>{
+  const t=AppEstado.dados.trocas.find(x=>x.id===id);
+  if(!t) return null;
+  const nome=i=>{ const f=AppEstado.dados.funcionarios.find(x=>x.id===i); return f?f.nome:'(removido)'; };
+  return {
+    tipo:'Troca de plantão', titulo:`${nome(t.funcionario1Id)} ⇄ ${nome(t.funcionario2Id)}`,
+    campos:[
+      {r:'Turno', v:nomeTurno(t.turno)},
+      {r:'Unidade', v:nomeUnidade(t.unidade)},
+      {r:`Plantão de ${nome(t.funcionario1Id)}`, v:dataBr(t.data1)},
+      {r:`Plantão de ${nome(t.funcionario2Id)}`, v:dataBr(t.data2)},
+      {r:'Motivo', v:t.motivo, largo:true},
+      {r:'Registrada por', v:t.criadoPor||'—'},
+      {r:'Registrada em', v:dataHoraBr(t.registradoEm)}
+    ],
+    foto:t.foto, rotuloFoto:'Documento', legenda:`Troca · ${nome(t.funcionario1Id)} x ${nome(t.funcionario2Id)}`
+  };
+});

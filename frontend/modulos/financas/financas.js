@@ -315,7 +315,7 @@ function desenharMovimentosFinancas(){
     const legenda=`${nomeCategoria(l.categoria)} · ${dataBr(l.data)} · ${fmt(l.valor)}`;
     const alterada=l.dataAlterada ? `<span class="aviso-editado" title="Registrado em ${dataBr(l.registradoEm)}">data alterada</span>` : '';
     const rateio=l.rateio ? `<div class="sub-boleto">Parte de uma nota rateada de ${fmt(l.rateio.valorTotal)}.</div>` : '';
-    return `<tr>
+    return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('lancamento', ${i})">
       <td>${dataBr(l.data).slice(0,5)}</td>
       <td><span class="selo ${l.turno}">${l.turno==='dia'?'Dia':'Noite'}</span></td>
       <td>${esc(nomeCategoria(l.categoria))}</td>
@@ -478,7 +478,7 @@ function desenharFechamentoDeTurno(){
     .sort((a,b)=> a.data!==b.data ? (a.data<b.data?1:-1) : (a.turno<b.turno?1:-1)).slice(0,10);
   document.getElementById('fin-turno-historico').innerHTML = historico.length ? historico.map(f=>{
     const dif=textoDiferenca(f.diferenca);
-    return `<tr>
+    return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('fechamentoTurno', '${escArg(f.id)}')">
       <td>${dataBr(f.data)}</td>
       <td><span class="selo ${f.turno}">${f.turno==='dia'?'Dia':'Noite'}</span></td>
       <td class="n num">${fmt(f.esperado)}</td>
@@ -707,3 +707,28 @@ async function salvarNovaConta(){
   fecharNovaConta();
   desenharFinancas();
 }
+
+/* =========== VISUALIZAÇÃO (dialog de detalhes) =========== */
+registrarDetalhe('fechamentoTurno', id=>{
+  const f=AppEstado.dados.fechamentosTurno.find(x=>x.id===id);
+  if(!f) return null;
+  const dif=textoDiferenca(f.diferenca);
+  return {
+    tipo:'Fechamento de turno',
+    titulo:`${dataBr(f.data)} · Turno ${nomeTurno(f.turno)}`,
+    destaque:`${f.diferenca>0?'+':''}${fmt(f.diferenca)}`,
+    tomDestaque:dif.classe==='faltou'?'vermelho':dif.classe==='bateu'?'verde':'',
+    campos:[
+      {r:'Unidade', v:nomeUnidade(f.unidade)},
+      {r:'Resultado', v:dif.texto},
+      {r:'Fundo de caixa', v:fmt(f.fundo)},
+      {r:'Entradas em dinheiro', v:fmt(f.entradasDinheiro)},
+      {r:'Saídas em dinheiro', v:fmt(f.saidasDinheiro)},
+      {r:'Esperado', v:fmt(f.esperado)},
+      {r:'Contado', v:fmt(f.contado)},
+      {r:'Fechado por', v:f.por||'—'},
+      {r:'Fechado em', v:dataHoraBr(f.criadoEm)},
+      {r:'Observação', v:f.obs, largo:true}
+    ]
+  };
+});

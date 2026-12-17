@@ -1,8 +1,9 @@
 /* Delegação declarativa de eventos, sem eval/new Function. */
 const ACOES_PERMITIDAS = new Set([
+  'abrirDetalhe','fecharDetalhe',
   'abrir','abrirLightbox','alternarMenu','alternarMenuUsuario','alternarTema','aplicarTema','adicionarItemConsumoPlantao','ajustarParcelaAtual',
   'ajustarParcelaAtualLancar','ajustarQtdConsumo',
-  'alternarGrupoChecklist','apagar','atualizarDicaCategoria','atualizarRotuloAtestado',
+  'alternarGrupoChecklist','mudarAbaTela','mudarSubTela','filtrarTela','limparFiltroTela','mostrarMaisTela','confirmarAreaVistoria','registrarObsItemVistoria','agendarRascunhoVistoria','descartarRascunhoVistoria','mudarAbaChecklist','moverItemVistoria','apagar','atualizarDicaCategoria','atualizarRotuloAtestado',
   'baixarPdfConsumoPlantao','baixarRelatorioResumido','cancelarLancamentoBoletoAdmin',
   'confirmarLancamentoBoletoAdmin','copiarCodigoBoleto','copiarRelatorio','desenhar',
   'desenharRelatorio','dividirValorBoletoAdmin','dividirValorConjunta',
@@ -32,7 +33,7 @@ const ACOES_PERMITIDAS = new Set([
   'abrirDialogNovoProduto','fecharDialogProduto',
   'abrirDialogCategoriasProdutos','fecharDialogCategoriasProdutos','salvarCategoriaProduto',
   'editarCategoriaProdutoCatalogo','cancelarEdicaoCategoriaProduto','excluirCategoriaProdutoCatalogo',
-  'limparFiltrosProdutosCatalogo','mudarPaginaProdutos','mudarItensPorPaginaProdutos','filtrarProdutosCatalogo'
+  'limparFiltrosProdutosCatalogo','filtrarProdutosCatalogo'
 ]);
 
 function separarArgumentos(texto){

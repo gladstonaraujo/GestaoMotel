@@ -8,7 +8,7 @@ router.use(autenticar);
 
 router.get('/', exigirUnidade, async (req, res) => {
   const { rows } = await db.query(
-    'SELECT * FROM manutencoes_terceiros WHERE unidade_id=$1 ORDER BY registrado_em DESC',
+    'SELECT m.*, u.nome AS criado_por_nome FROM manutencoes_terceiros m LEFT JOIN usuarios u ON u.id=m.criado_por WHERE m.unidade_id=$1 ORDER BY m.registrado_em DESC',
     [req.query.unidade_id]
   );
   res.json(rows);

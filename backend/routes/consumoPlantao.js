@@ -9,7 +9,7 @@ router.use(autenticar);
 
 router.get('/', exigirUnidade, async (req, res) => {
   const { rows: consumos } = await db.query(
-    'SELECT * FROM consumos_plantao WHERE unidade_id=$1 ORDER BY registrado_em DESC', [req.query.unidade_id]
+    'SELECT c.*, u.nome AS criado_por_nome FROM consumos_plantao c LEFT JOIN usuarios u ON u.id=c.criado_por WHERE c.unidade_id=$1 ORDER BY c.registrado_em DESC', [req.query.unidade_id]
   );
   for (const c of consumos) {
     const { rows: itens } = await db.query('SELECT produto, quantidade FROM consumo_plantao_itens WHERE consumo_plantao_id=$1', [c.id]);

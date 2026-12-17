@@ -1,6 +1,8 @@
 const express = require('express');
 const db = require('../db');
-const { autenticar, exigirUnidade } = require('../middleware/auth');
+const crypto = require('crypto');
+const { autenticar, exigirUnidade, exigirPapel } = require('../middleware/auth');
+const { texto } = require('../utils/validar');
 const { dataDoPlantao } = require('../utils/data');
 
 const router = express.Router();
@@ -24,9 +26,79 @@ router.get('/', exigirUnidade, async (req, res) => {
   res.json(vistorias);
 });
 
+// Catálogo de perguntas do checklist. Vem tudo, inclusive as removidas (ativo=false), porque o
+// histórico de vistorias ainda precisa do texto delas.
 router.get('/catalogo-itens', async (req, res) => {
-  const { rows } = await db.query('SELECT * FROM itens_vistoria_catalogo ORDER BY categoria, nome');
+  const { rows } = await db.query('SELECT * FROM itens_vistoria_catalogo ORDER BY categoria, ordem, nome');
   res.json(rows);
+});
+
+const CATEGORIAS = ['garagem', 'banheiro', 'quarto', 'consumo'];
+
+function lerItem(body) {
+  const nome = (body.nome || '').trim();
+  if (!nome || !texto(nome, 200)) return { erro: 'Escreva o texto da pergunta (até 200 caracteres).' };
+  if (!CATEGORIAS.includes(body.categoria)) return { erro: 'Categoria inválida.' };
+  return { nome, categoria: body.categoria, naRapida: body.na_rapida === true };
+}
+
+router.post('/catalogo-itens', exigirPapel('admin'), async (req, res) => {
+  const item = lerItem(req.body);
+  if (item.erro) return res.status(400).json({ erro: item.erro });
+  const { rows } = await db.query(
+    `INSERT INTO itens_vistoria_catalogo (id, categoria, nome, na_rapida, ordem)
+     VALUES ($1,$2,$3,$4,(SELECT COALESCE(MAX(ordem),0)+1 FROM itens_vistoria_catalogo WHERE categoria=$2)) RETURNING *`,
+    ['iv_' + crypto.randomBytes(6).toString('hex'), item.categoria, item.nome, item.naRapida]
+  );
+  res.status(201).json(rows[0]);
+});
+
+// Nova ordem de uma lista de perguntas: ids na sequência desejada (posição = índice + 1).
+// Declarada antes de /:id para "ordem" não ser tomado como id.
+router.put('/catalogo-itens/ordem', exigirPapel('admin'), async (req, res) => {
+  const { ids } = req.body;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every(i => typeof i === 'string')) {
+    return res.status(400).json({ erro: 'Informe a lista de perguntas na ordem desejada.' });
+  }
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (let i = 0; i < ids.length; i++) {
+      await client.query('UPDATE itens_vistoria_catalogo SET ordem=$2 WHERE id=$1', [ids[i], i + 1]);
+    }
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+});
+
+router.put('/catalogo-itens/:id', exigirPapel('admin'), async (req, res) => {
+  const item = lerItem(req.body);
+  if (item.erro) return res.status(400).json({ erro: item.erro });
+  const { rows } = await db.query(
+    `UPDATE itens_vistoria_catalogo SET nome=$3, na_rapida=$4,
+       ordem = CASE WHEN categoria=$2 THEN ordem
+                    ELSE (SELECT COALESCE(MAX(ordem),0)+1 FROM itens_vistoria_catalogo WHERE categoria=$2) END,
+       categoria=$2
+     WHERE id=$1 RETURNING *`,
+    [req.params.id, item.categoria, item.nome, item.naRapida]
+  );
+  if (!rows.length) return res.status(404).json({ erro: 'Pergunta não encontrada.' });
+  res.json(rows[0]);
+});
+
+// "Remover" = desativar: vistorias antigas continuam apontando para a pergunta
+router.delete('/catalogo-itens/:id', exigirPapel('admin'), async (req, res) => {
+  const { rows } = await db.query(
+    'UPDATE itens_vistoria_catalogo SET ativo=false, na_rapida=false WHERE id=$1 RETURNING *',
+    [req.params.id]
+  );
+  if (!rows.length) return res.status(404).json({ erro: 'Pergunta não encontrada.' });
+  res.json(rows[0]);
 });
 
 router.post('/', exigirUnidade, async (req, res) => {

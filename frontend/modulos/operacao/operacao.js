@@ -3,108 +3,37 @@
  */
 
 /* =========== VISTORIA DE SUÍTES =========== */
+/* Estado do formulário (fonte da verdade da tela): resposta de cada pergunta e áreas já confirmadas.
+ * Tudo começa "OK"; o inspetor só marca as exceções e confirma cada área. */
+function estadoVistoria(){
+  return AppEstado.ui.vistoriaForm || (AppEstado.ui.vistoriaForm={ itens:{}, confirmadas:[] });
+}
+function respostaVistoria(id){
+  return estadoVistoria().itens[id] || {status:'ok', obs:''};
+}
+
 function linhaChecklistHTML(it){
-  return `<div class="linha-checklist" data-item="${it.id}" data-status="ok">
+  const r=respostaVistoria(it.id);
+  const problema=r.status==='problema';
+  return `<div class="linha-checklist${problema?' com-problema':''}" data-item="${esc(it.id)}" data-status="${r.status}">
     <div class="topo-item">
       <span class="nome-item">${esc(it.nome)}</span>
-      <div class="opcoes-item">
-        <button type="button" class="on-ok" data-click="marcarItemVistoria('${escArg(it.id)}','ok')">OK</button>
-        <button type="button" data-click="marcarItemVistoria('${escArg(it.id)}','problema')">Problema</button>
-      </div>
+      <button type="button" class="btn-problema${problema?' ligado':''}" aria-pressed="${problema}" data-click="marcarItemVistoria('${escArg(it.id)}','${escArg(problema?'ok':'problema')}')">Problema</button>
     </div>
-    <div class="detalhe-problema oculto">
-      <input type="text" placeholder="Descreva o problema (ex.: mancha no lençol, controle da TV sem pilha)">
+    <div class="detalhe-problema${problema?'':' oculto'}">
+      <input type="text" value="${esc(r.obs)}" data-input="registrarObsItemVistoria('${escArg(it.id)}',this)" placeholder="Descreva o problema (ex.: mancha no lençol, controle da TV sem pilha)">
     </div>
   </div>`;
 }
 
-/* =========== GERENCIAR PERGUNTAS DO CHECKLIST (só diretor) =========== */
-function limparFormItemVistoria(){
-  document.getElementById('giv-id-original').value='';
-  document.getElementById('giv-nome').value='';
-  document.getElementById('giv-categoria').value='garagem';
-  document.getElementById('giv-rapida').checked=false;
-  document.getElementById('btn-cancelar-item-vistoria').classList.add('oculto');
-  document.getElementById('msg-item-vistoria').textContent='';
-}
-
-function editarItemVistoria(id){
-  const it=AppEstado.dados.itensVistoria.find(i=>i.id===id);
-  if(!it) return;
-  document.getElementById('giv-id-original').value=it.id;
-  document.getElementById('giv-nome').value=it.nome;
-  document.getElementById('giv-categoria').value=it.categoria;
-  document.getElementById('giv-rapida').checked=AppEstado.dados.itensVistoriaRapida.includes(it.id);
-  document.getElementById('btn-cancelar-item-vistoria').classList.remove('oculto');
-  document.getElementById('msg-item-vistoria').textContent='';
-}
-
-async function excluirItemVistoria(id){
-  if(!await confirmarAcao('Remover essa pergunta do checklist? Vistorias já feitas continuam guardando a resposta antiga.')) return;
-  const it=AppEstado.dados.itensVistoria.find(i=>i.id===id);
-  registrarExclusao('Pergunta do checklist de vistoria', it?it.nome:id, null);
-  AppEstado.dados.itensVistoria=AppEstado.dados.itensVistoria.filter(i=>i.id!==id);
-  const idxRapida=AppEstado.dados.itensVistoriaRapida.indexOf(id);
-  if(idxRapida>-1) AppEstado.dados.itensVistoriaRapida.splice(idxRapida,1);
-  montarChecklistVistoria();
-  desenharGerenciarItensVistoria();
-}
-
-function salvarItemVistoria(){
-  const idOriginal=document.getElementById('giv-id-original').value;
-  const nome=document.getElementById('giv-nome').value.trim();
-  const categoria=document.getElementById('giv-categoria').value;
-  const naRapida=document.getElementById('giv-rapida').checked;
-  const msg=document.getElementById('msg-item-vistoria');
-
-  if(!nome){
-    msg.style.color='var(--saida)';
-    msg.textContent='Escreva o texto da pergunta.';
-    return;
+/* Grupos do formulário: uma área por categoria (vistoria completa) ou uma só (rápida). */
+function gruposVistoriaAtuais(){
+  const ativos=AppEstado.dados.itensVistoria.filter(it=>it.ativo!==false);
+  if(modoVistoriaAtual()==='rapida'){
+    return [{ id:'rapida', nome:'Início de plantão', itens:ativos.filter(it=>AppEstado.dados.itensVistoriaRapida.includes(it.id)) }];
   }
-
-  if(idOriginal){
-    const it=AppEstado.dados.itensVistoria.find(i=>i.id===idOriginal);
-    if(it){ it.nome=nome; it.categoria=categoria; }
-    const idxRapida=AppEstado.dados.itensVistoriaRapida.indexOf(idOriginal);
-    if(naRapida && idxRapida===-1) AppEstado.dados.itensVistoriaRapida.push(idOriginal);
-    if(!naRapida && idxRapida>-1) AppEstado.dados.itensVistoriaRapida.splice(idxRapida,1);
-    msg.style.color='var(--entrada)';
-    msg.textContent='Pergunta atualizada.';
-  }else{
-    const novoId='iv_'+Date.now();
-    AppEstado.dados.itensVistoria.push({id:novoId, categoria, nome});
-    if(naRapida) AppEstado.dados.itensVistoriaRapida.push(novoId);
-    msg.style.color='var(--entrada)';
-    msg.textContent='Pergunta adicionada.';
-  }
-
-  limparFormItemVistoria();
-  setTimeout(()=>{ msg.textContent=''; },4000);
-  montarChecklistVistoria();
-  desenharGerenciarItensVistoria();
-}
-
-function desenharGerenciarItensVistoria(){
-  const painel=document.getElementById('painel-gerenciar-checklist');
-  if(!painel || !usuario) return;
-  const podeVer = usuario.papel==='admin';
-  painel.classList.toggle('oculto', !podeVer);
-  if(!podeVer) return;
-
-  const ordenados=AppEstado.dados.itensVistoria.slice().sort((a,b)=> a.categoria<b.categoria?-1:a.categoria>b.categoria?1:0);
-  document.getElementById('tab-itens-vistoria').innerHTML = ordenados.length ? ordenados.map(it=>{
-    const cat=CATEGORIAS_VISTORIA.find(c=>c.id===it.categoria);
-    return `<tr>
-      <td>${esc(cat?cat.nome:it.categoria)}</td>
-      <td>${esc(it.nome)}</td>
-      <td class="n">${AppEstado.dados.itensVistoriaRapida.includes(it.id)?'Sim':'—'}</td>
-      <td class="n">
-        <button class="btn-mini" data-click="editarItemVistoria('${escArg(it.id)}')">Editar</button>
-        <button class="btn-mini" data-click="excluirItemVistoria('${escArg(it.id)}')">Excluir</button>
-      </td>
-    </tr>`;
-  }).join('') : '<tr><td colspan="4" class="vazio">Nenhuma pergunta cadastrada.</td></tr>';
+  return CATEGORIAS_VISTORIA.map(cat=>({ id:cat.id, nome:cat.nome, itens:ativos.filter(it=>it.categoria===cat.id) }))
+    .filter(g=>g.itens.length);
 }
 
 function modoVistoriaAtual(){
@@ -115,48 +44,182 @@ function montarChecklistVistoria(){
   const cont=document.getElementById('checklist-vistoria');
   if(!cont) return;
   const modo = modoVistoriaAtual();
+  const estado=estadoVistoria();
 
   const aviso=document.getElementById('aviso-tipo-vistoria');
+  const grupos=gruposVistoriaAtuais();
   if(aviso){
+    const total=grupos.reduce((n,g)=>n+g.itens.length,0);
     aviso.textContent = modo==='rapida'
-      ? 'Vistoria rápida de início de plantão — 9 itens essenciais.'
-      : 'Vistoria completa — todas as categorias e itens.';
+      ? `Vistoria rápida de início de plantão — ${total} itens essenciais.`
+      : `Vistoria completa — ${total} itens em ${grupos.length} áreas. Tudo começa como OK: marque só o que tiver problema e confirme cada área.`;
   }
 
-  if(modo==='rapida'){
-    const itensRapidos = AppEstado.dados.itensVistoria.filter(it=>AppEstado.dados.itensVistoriaRapida.includes(it.id));
-    cont.innerHTML = `<div class="grupo-checklist">
-      <div class="corpo-grupo-checklist u-padding-top-10">
-        ${itensRapidos.map(linhaChecklistHTML).join('')}
-      </div>
-    </div>`;
-    return;
-  }
+  // confirmações de áreas que não existem mais (pergunta removida/categoria vazia) não contam
+  estado.confirmadas=estado.confirmadas.filter(id=>grupos.some(g=>g.id===id));
+  const primeiraPendente=grupos.find(g=>!estado.confirmadas.includes(g.id));
 
-  cont.innerHTML = CATEGORIAS_VISTORIA.map((cat,i)=>{
-    const itensCat = AppEstado.dados.itensVistoria.filter(it=>it.categoria===cat.id);
-    return `<div class="grupo-checklist">
-      <button type="button" class="titulo-grupo-checklist" data-click="alternarGrupoChecklist('${escArg(cat.id)}')">
-        <span>${esc(cat.nome)}</span><span class="contagem-grupo">${itensCat.length} itens</span>
+  cont.innerHTML = '<div class="vistoria-progresso" id="vistoria-progresso" aria-live="polite"></div>' + grupos.map(g=>{
+    const aberto = primeiraPendente ? g.id===primeiraPendente.id : false;
+    return `<div class="grupo-checklist" data-grupo="${esc(g.id)}">
+      <button type="button" class="titulo-grupo-checklist" aria-expanded="${aberto}" data-click="alternarGrupoChecklist('${escArg(g.id)}')">
+        <span>${esc(g.nome)}</span>
+        <span class="situacao-grupo"></span>
       </button>
-      <div class="corpo-grupo-checklist${i===0?'':' oculto'}" id="corpo-grupo-${cat.id}">
-        ${itensCat.map(linhaChecklistHTML).join('')}
+      <div class="corpo-grupo-checklist${aberto?'':' oculto'}" id="corpo-grupo-${esc(g.id)}">
+        ${g.itens.map(linhaChecklistHTML).join('')}
+        <div class="rodape-grupo-checklist">
+          <button type="button" class="btn-confirmar-area" data-click="confirmarAreaVistoria('${escArg(g.id)}')"></button>
+        </div>
       </div>
     </div>`;
   }).join('');
+  atualizarProgressoVistoria();
 }
 
-function alternarGrupoChecklist(catId){
-  document.getElementById('corpo-grupo-'+catId).classList.toggle('oculto');
+function alternarGrupoChecklist(grupoId){
+  const corpo=document.getElementById('corpo-grupo-'+grupoId);
+  if(!corpo) return;
+  corpo.classList.toggle('oculto');
+  corpo.parentNode.querySelector('.titulo-grupo-checklist').setAttribute('aria-expanded', !corpo.classList.contains('oculto'));
 }
 
 function marcarItemVistoria(itemId, status){
-  const linha=document.querySelector(`.linha-checklist[data-item="${itemId}"]`);
+  const linha=document.querySelector(`.linha-checklist[data-item="${CSS.escape(itemId)}"]`);
+  if(!linha) return;
+  const resposta=estadoVistoria().itens[itemId] || (estadoVistoria().itens[itemId]={status:'ok', obs:''});
+  resposta.status=status;
+  const problema=status==='problema';
   linha.dataset.status=status;
-  const botoes=linha.querySelectorAll('.opcoes-item button');
-  botoes[0].className = status==='ok' ? 'on-ok' : '';
-  botoes[1].className = status==='problema' ? 'on-problema' : '';
-  linha.querySelector('.detalhe-problema').classList.toggle('oculto', status!=='problema');
+  linha.classList.toggle('com-problema', problema);
+  const botao=linha.querySelector('.btn-problema');
+  botao.classList.toggle('ligado', problema);
+  botao.setAttribute('aria-pressed', problema);
+  botao.dataset.click=`marcarItemVistoria('${escArg(itemId)}','${problema?'ok':'problema'}')`;
+  linha.querySelector('.detalhe-problema').classList.toggle('oculto', !problema);
+  if(problema) linha.querySelector('.detalhe-problema input').focus();
+  atualizarProgressoVistoria();
+  agendarRascunhoVistoria();
+}
+
+function registrarObsItemVistoria(itemId, input){
+  const resposta=estadoVistoria().itens[itemId] || (estadoVistoria().itens[itemId]={status:'problema', obs:''});
+  resposta.obs=input.value;
+  agendarRascunhoVistoria();
+}
+
+// "Confirmar área": o inspetor declara que olhou tudo ali. Fecha a área e abre a próxima pendente.
+function confirmarAreaVistoria(grupoId){
+  const estado=estadoVistoria();
+  if(!estado.confirmadas.includes(grupoId)) estado.confirmadas.push(grupoId);
+  const grupos=gruposVistoriaAtuais();
+  const corpo=document.getElementById('corpo-grupo-'+grupoId);
+  if(corpo){ corpo.classList.add('oculto'); corpo.parentNode.querySelector('.titulo-grupo-checklist').setAttribute('aria-expanded','false'); }
+  const proxima=grupos.find(g=>!estado.confirmadas.includes(g.id));
+  if(proxima){
+    const proximoCorpo=document.getElementById('corpo-grupo-'+proxima.id);
+    proximoCorpo.classList.remove('oculto');
+    proximoCorpo.parentNode.querySelector('.titulo-grupo-checklist').setAttribute('aria-expanded','true');
+    proximoCorpo.parentNode.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+  atualizarProgressoVistoria();
+  agendarRascunhoVistoria();
+}
+
+// resumo no topo, situação de cada área e liberação do botão Salvar
+function atualizarProgressoVistoria(){
+  const estado=estadoVistoria();
+  const grupos=gruposVistoriaAtuais();
+  let totalProblemas=0;
+  grupos.forEach(g=>{
+    const problemas=g.itens.filter(it=>respostaVistoria(it.id).status==='problema').length;
+    totalProblemas+=problemas;
+    const confirmada=estado.confirmadas.includes(g.id);
+    const bloco=document.querySelector(`.grupo-checklist[data-grupo="${CSS.escape(g.id)}"]`);
+    if(!bloco) return;
+    bloco.classList.toggle('confirmada', confirmada);
+    const situacao=bloco.querySelector('.situacao-grupo');
+    situacao.className='situacao-grupo'+(confirmada?' ok':'')+(problemas?' com-problema':'');
+    situacao.textContent = (confirmada?'✓ Confirmada':'Pendente') + (problemas?` · ${problemas} problema${problemas>1?'s':''}`:'');
+    const botao=bloco.querySelector('.btn-confirmar-area');
+    botao.disabled=confirmada;
+    botao.textContent = confirmada ? 'Área confirmada ✓'
+      : problemas ? `Confirmar ${g.nome} (${problemas} problema${problemas>1?'s':''})` : `Tudo certo em ${g.nome} — confirmar`;
+  });
+
+  const confirmadas=grupos.filter(g=>estado.confirmadas.includes(g.id)).length;
+  const pendentes=grupos.filter(g=>!estado.confirmadas.includes(g.id));
+  const progresso=document.getElementById('vistoria-progresso');
+  if(progresso){
+    progresso.innerHTML=`<div class="vistoria-progresso-txt"><strong>${confirmadas} de ${grupos.length}</strong> ${grupos.length>1?'áreas confirmadas':'área confirmada'}`
+      + (totalProblemas?` · <span class="txt-problema">${totalProblemas} problema${totalProblemas>1?'s':''} marcado${totalProblemas>1?'s':''}</span>`:'')
+      + `</div><div class="vistoria-trilho"><div class="vistoria-preenche" style="width:${grupos.length?Math.round(confirmadas/grupos.length*100):0}%"></div></div>`;
+  }
+  const salvar=document.getElementById('btn-salvar-vistoria');
+  const dica=document.getElementById('aviso-confirmar-vistoria');
+  if(salvar) salvar.disabled=pendentes.length>0;
+  if(dica) dica.textContent = pendentes.length ? `Falta confirmar: ${pendentes.map(g=>g.nome).join(', ')}.` : '';
+}
+
+/* =========== RASCUNHO (guardado neste aparelho, por unidade) =========== */
+const VALIDADE_RASCUNHO_VISTORIA_MS = 24*60*60*1000;
+let temporizadorRascunhoVistoria=null;
+
+function chaveRascunhoVistoria(){
+  // a unidade do formulário (não a do seletor, que pode ter acabado de mudar)
+  return `vistoria-rascunho:${usuario?usuario.id:''}:${AppEstado.ui.vistoriaUnidade||unidadeAtual()}`;
+}
+
+function agendarRascunhoVistoria(){
+  clearTimeout(temporizadorRascunhoVistoria);
+  temporizadorRascunhoVistoria=setTimeout(salvarRascunhoVistoria, 400);
+}
+
+function salvarRascunhoVistoria(){
+  if(!usuario) return;
+  const estado=estadoVistoria();
+  const suite=document.getElementById('fv-suite').value;
+  const obs=document.getElementById('fv-obs').value;
+  const houveMarcas=estado.confirmadas.length || Object.values(estado.itens).some(r=>r.status==='problema');
+  try{
+    if(!suite.trim() && !obs.trim() && !houveMarcas){ localStorage.removeItem(chaveRascunhoVistoria()); return; }
+    localStorage.setItem(chaveRascunhoVistoria(), JSON.stringify({
+      modo:modoVistoriaAtual(), suite, turno:document.getElementById('fv-turno').value, obs,
+      itens:estado.itens, confirmadas:estado.confirmadas, salvoEm:Date.now()
+    }));
+  }catch(e){ /* armazenamento cheio ou bloqueado: o formulário segue funcionando sem rascunho */ }
+}
+
+// carrega o rascunho da unidade atual para o estado e para os campos; devolve true se havia um
+function restaurarRascunhoVistoria(){
+  AppEstado.ui.vistoriaForm={ itens:{}, confirmadas:[] };
+  const aviso=document.getElementById('aviso-rascunho-vistoria');
+  if(aviso) aviso.classList.add('oculto');
+  let rascunho=null;
+  try{ rascunho=JSON.parse(localStorage.getItem(chaveRascunhoVistoria())||'null'); }catch(e){ rascunho=null; }
+  if(!rascunho || rascunho.modo!==modoVistoriaAtual() || Date.now()-rascunho.salvoEm>VALIDADE_RASCUNHO_VISTORIA_MS){
+    return false;
+  }
+  AppEstado.ui.vistoriaForm={ itens:rascunho.itens||{}, confirmadas:rascunho.confirmadas||[] };
+  document.getElementById('fv-suite').value=rascunho.suite||'';
+  document.getElementById('fv-turno').value=rascunho.turno||'dia';
+  document.getElementById('fv-obs').value=rascunho.obs||'';
+  if(aviso){
+    const hora=new Date(rascunho.salvoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('texto-rascunho-vistoria').textContent=
+      `Rascunho recuperado${rascunho.suite?` (suíte ${rascunho.suite})`:''}, salvo às ${hora}. As fotos não são guardadas no rascunho.`;
+    aviso.classList.remove('oculto');
+  }
+  return true;
+}
+
+function descartarRascunhoVistoria(){
+  try{ localStorage.removeItem(chaveRascunhoVistoria()); }catch(e){}
+  document.getElementById('fv-suite').value='';
+  document.getElementById('fv-obs').value='';
+  AppEstado.ui.vistoriaForm={ itens:{}, confirmadas:[] };
+  document.getElementById('aviso-rascunho-vistoria').classList.add('oculto');
+  montarChecklistVistoria();
 }
 
 function prevejaFotoVistoria(input){
@@ -195,6 +258,13 @@ async function salvarVistoria(){
     return;
   }
 
+  const pendentes=gruposVistoriaAtuais().filter(g=>!estadoVistoria().confirmadas.includes(g.id));
+  if(pendentes.length){
+    msg.style.color='var(--saida)';
+    msg.textContent='Confirme todas as áreas antes de salvar: '+pendentes.map(g=>g.nome).join(', ')+'.';
+    return;
+  }
+
   const tipoVistoria = modoVistoriaAtual();
   const itens = [...document.querySelectorAll('#checklist-vistoria .linha-checklist')].map(linha=>{
     const id=linha.dataset.item;
@@ -226,11 +296,16 @@ async function salvarVistoria(){
     return;
   }
 
+  clearTimeout(temporizadorRascunhoVistoria);
+  try{ localStorage.removeItem(chaveRascunhoVistoria()); }catch(e){}
   document.getElementById('fv-suite').value='';
   document.getElementById('fv-obs').value='';
+  document.getElementById('aviso-rascunho-vistoria').classList.add('oculto');
+  AppEstado.ui.vistoriaForm={ itens:{}, confirmadas:[] };
   AppEstado.ui.fotosPendentesVistoria=[];
   renderizarFotosPendentesVistoria();
   montarChecklistVistoria();
+  window.scrollTo({top:0, behavior:'smooth'});
   msg.style.color='var(--entrada)';
   msg.textContent = problemas.length
     ? `Vistoria da suíte ${suite} salva com ${problemas.length} problema(s) sinalizado(s).`
@@ -246,11 +321,10 @@ function desenharDashboardFuncionarioVistoria(){
   if(!podeVer) return;
 
   const un=unidadeAtual();
-  const desde=diaMenos(29);
-  const lista=AppEstado.dados.vistorias.filter(v=>v.unidade===un && v.data>=desde);
+  const lista=AppEstado.dados.vistorias.filter(v=>v.unidade===un && noPeriodoDoPainel(v.data));
 
   document.getElementById('sub-dashboard-funcionario-vistoria').textContent =
-    `${nomeUnidade(un)} · últimos 30 dias, por quem fez a vistoria`;
+    `${nomeUnidade(un)} · ${rotuloPeriodoDoPainel()}, por quem fez a vistoria`;
 
   const porPessoa={};
   lista.forEach(v=>{
@@ -273,6 +347,25 @@ function desenharDashboardFuncionarioVistoria(){
     : '<tr><td colspan="5" class="vazio">Nenhuma vistoria registrada nesta unidade no período.</td></tr>';
 }
 
+/* registra as listas filtráveis desta tela (usado pelas barras clicáveis e pelo chip de filtro) */
+registrarListaDaTela('vistoria','historico',()=>desenharHistoricoVistorias());
+registrarListaDaTela('manutencao','chamados',()=>desenharListaManutencao());
+registrarListaDaTela('consumo','registros',()=>desenharListaConsumo());
+
+/* =========== TELA DE VISTORIA: análise e histórico =========== */
+function abasVistoriaDisponiveis(){
+  return usuario && (usuario.papel==='admin' || usuario.papel==='gerente');   // quem vê a aba Análise
+}
+
+function categoriaDoItemVistoria(itemId){
+  const def=AppEstado.dados.itensVistoria.find(it=>it.id===itemId);
+  return def ? def.categoria : null;
+}
+function nomeDoItemVistoria(itemId, padrao){
+  const def=AppEstado.dados.itensVistoria.find(it=>it.id===itemId);
+  return def ? def.nome : (padrao||itemId);
+}
+
 function desenharDashboardVistoria(){
   desenharDashboardFuncionarioVistoria();
   const painel=document.getElementById('painel-dashboard-vistoria');
@@ -281,97 +374,47 @@ function desenharDashboardVistoria(){
   if(!podeVer) return;
 
   const un=unidadeAtual();
-  const desde=diaMenos(29);
-  const lista=AppEstado.dados.vistorias.filter(v=>v.unidade===un && v.data>=desde);
+  const lista=AppEstado.dados.vistorias.filter(v=>v.unidade===un && noPeriodoDoPainel(v.data));
   const total=lista.length;
   const comProblema=lista.filter(v=>v.itens.some(i=>i.status==='problema')).length;
-  const pctOk = total ? Math.round(((total-comProblema)/total)*100) : 0;
+  const pctOk = total ? Math.round(((total-comProblema)/total)*100)+'%' : '—';
   const suitesDistintas = new Set(lista.map(v=>v.suite)).size;
-  const totalFotos = lista.reduce((s,v)=>s+(v.fotos?v.fotos.length:0),0);
+  const totalFotos = lista.reduce((n,v)=>n+(v.fotos?v.fotos.length:0),0);
   const rapidas = lista.filter(v=>v.tipoVistoria==='rapida').length;
 
-  document.getElementById('sub-dashboard-vistoria').textContent = `${nomeUnidade(un)} · últimos 30 dias`;
+  document.getElementById('sub-dashboard-vistoria').textContent = `${nomeUnidade(un)} · ${rotuloPeriodoDoPainel()}`;
+  document.getElementById('grade-stats-vistoria').innerHTML =
+      statTelaHTML(total,'vistorias')
+    + statTelaHTML(pctOk,'sem problema', total&&!comProblema?'bom':'')
+    + statTelaHTML(comProblema,'com problema', comProblema?'ruim':'')
+    + statTelaHTML(suitesDistintas,'suítes')
+    + statTelaHTML(rapidas,'rápidas','mudo')
+    + statTelaHTML(totalFotos,totalFotos===1?'foto':'fotos','mudo');
 
-  document.getElementById('grade-stats-vistoria').innerHTML = [
-    cartaoKpi({
-      rotulo:'Vistorias registradas',
-      valor:String(total),
-      destaque:true,
-      apoio:`${suitesDistintas} suíte(s) diferente(s) vistoriada(s)`
-    }),
-    cartaoKpi({
-      rotulo:'Sem nenhum problema',
-      valor:`${pctOk}%`,
-      classeValor:'positivo',
-      apoio:`${total - comProblema} de ${total} vistorias 100% aprovadas`
-    }),
-    cartaoKpi({
-      rotulo:'Vistorias com problema',
-      valor:String(comProblema),
-      classeValor:comProblema > 0 ? 'negativo' : 'positivo',
-      apoio:comProblema > 0 ? `${Math.round((comProblema/total)*100)}% das vistorias do período` : 'nenhuma pendência encontrada'
-    }),
-    cartaoKpi({
-      rotulo:'Suítes vistoriadas',
-      valor:String(suitesDistintas),
-      apoio:'cobertura de suítes da unidade'
-    }),
-    cartaoKpi({
-      rotulo:'Vistorias rápidas',
-      valor:`${rapidas}`,
-      apoio:`${total ? Math.round((rapidas/total)*100) : 0}% do total de vistorias`
-    }),
-    cartaoKpi({
-      rotulo:'Fotos anexadas',
-      valor:String(totalFotos),
-      apoio:'evidências fotográficas registradas'
-    })
-  ].join('');
-
-  // ranking de itens mais reportados
-  const contagemItens={};
-  lista.forEach(v=> v.itens.filter(i=>i.status==='problema').forEach(i=>{
-    contagemItens[i.nome]=(contagemItens[i.nome]||0)+1;
+  const porItem={}, porCategoria={}, porSuite={};
+  lista.forEach(v=>v.itens.filter(i=>i.status==='problema').forEach(i=>{
+    const item=porItem[i.id] || (porItem[i.id]={chave:i.id, nome:nomeDoItemVistoria(i.id,i.nome), valor:0});
+    item.valor++;
+    const cat=categoriaDoItemVistoria(i.id);
+    if(cat) porCategoria[cat]=(porCategoria[cat]||0)+1;
+    porSuite[v.suite]=(porSuite[v.suite]||0)+1;
   }));
-  const rankingItens=Object.entries(contagemItens).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const maiorItem=rankingItens.length ? rankingItens[0][1] : 1;
-  document.getElementById('ranking-problemas-vistoria').innerHTML = rankingItens.length
-    ? barras(rankingItens.map(([nome,valor])=>({nome,valor})), maiorItem, 's')
-    : '<div class="vazio">Nenhum problema reportado no período.</div>';
+  const ordenar=(a,b)=>b.valor-a.valor;
+  document.getElementById('ranking-problemas-vistoria').innerHTML = rankingFiltroHTML('vistoria',
+    Object.values(porItem).sort(ordenar).slice(0,5), 'item', 'Nenhum problema no período.');
+  document.getElementById('ranking-categoria-vistoria').innerHTML = rankingFiltroHTML('vistoria',
+    CATEGORIAS_VISTORIA.map(c=>({chave:c.id, nome:c.nome, valor:porCategoria[c.id]||0})).filter(c=>c.valor>0).sort(ordenar),
+    'categoria', 'Nenhum problema no período.');
+  document.getElementById('ranking-suites-vistoria').innerHTML = rankingFiltroHTML('vistoria',
+    Object.entries(porSuite).map(([suite,valor])=>({chave:suite, nome:'Suíte '+suite, valor})).sort(ordenar).slice(0,5),
+    'suite', 'Nenhuma suíte com problema.');
 
-  // problemas por categoria
-  const contagemCategoria={};
-  CATEGORIAS_VISTORIA.forEach(c=> contagemCategoria[c.id]=0);
-  lista.forEach(v=> v.itens.filter(i=>i.status==='problema').forEach(i=>{
-    const def=AppEstado.dados.itensVistoria.find(it=>it.id===i.id);
-    if(def) contagemCategoria[def.categoria]=(contagemCategoria[def.categoria]||0)+1;
-  }));
-  const rankingCategoria=CATEGORIAS_VISTORIA.map(c=>({nome:c.nome,valor:contagemCategoria[c.id]}))
-    .filter(i=>i.valor>0).sort((a,b)=>b.valor-a.valor);
-  const maiorCategoria=rankingCategoria.length ? rankingCategoria[0].valor : 1;
-  document.getElementById('ranking-categoria-vistoria').innerHTML = rankingCategoria.length
-    ? barras(rankingCategoria, maiorCategoria, 's', false)
-    : '<div class="vazio">Nenhum problema reportado no período.</div>';
-
-  // suítes com mais problemas
-  const contagemSuite={};
-  lista.forEach(v=>{
-    const qtd=v.itens.filter(i=>i.status==='problema').length;
-    if(qtd>0) contagemSuite[v.suite]=(contagemSuite[v.suite]||0)+qtd;
-  });
-  const rankingSuites=Object.entries(contagemSuite).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const maiorSuite=rankingSuites.length ? rankingSuites[0][1] : 1;
-  document.getElementById('ranking-suites-vistoria').innerHTML = rankingSuites.length
-    ? barras(rankingSuites.map(([nome,valor])=>({nome:'Suíte '+nome,valor})), maiorSuite, 's')
-    : '<div class="vazio">Nenhuma suíte com problema no período.</div>';
-
-  // últimas vistorias com problema
-  const comProblemaLista = lista.filter(v=>v.itens.some(i=>i.status==='problema'))
+  const ultimas = lista.filter(v=>v.itens.some(i=>i.status==='problema'))
     .slice().sort((a,b)=> a.data<b.data?1:-1).slice(0,8);
-  document.getElementById('tab-ultimas-problemas-vistoria').innerHTML = comProblemaLista.length
-    ? comProblemaLista.map(v=>{
+  document.getElementById('tab-ultimas-problemas-vistoria').innerHTML = ultimas.length
+    ? ultimas.map(v=>{
         const qtd=v.itens.filter(i=>i.status==='problema').length;
-        return `<tr>
+        return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('vistoria', '${escArg(v.id)}')">
           <td>${dataBr(v.data)}</td>
           <td>${esc(v.suite)}</td>
           <td><span class="selo ${v.turno}">${v.turno==='dia'?'Dia':'Noite'}</span></td>
@@ -382,14 +425,17 @@ function desenharDashboardVistoria(){
       }).join('')
     : '<tr><td colspan="6" class="vazio">Nenhuma vistoria com problema no período.</td></tr>';
 
-  const alertasPrioridade=calcularAlertasVistoria(un);
-  document.getElementById('alertas-prioridade-vistoria').innerHTML = alertasPrioridade.length
-    ? alertasPrioridade.map(a=>`<div class="alerta-item cursor-padrao">
+  const alertas=calcularAlertasVistoria(un);
+  document.getElementById('vst-n-recorrentes').textContent = alertas.length || '';
+  document.getElementById('vst-n-analise').textContent = alertas.length || '';
+  document.getElementById('alertas-prioridade-vistoria').innerHTML = alertas.length
+    ? alertas.map(a=>`<button type="button" class="tl-alerta" title="Ver as vistorias desta suíte" data-click="filtrarTela('vistoria','suite','${escArg(String(a.suite))}')">
         <span class="selo-alerta atipico">Prioridade</span>
-        <div class="alerta-corpo"><div class="alerta-titulo">${esc(a.item)} — Suíte ${esc(a.suite)}</div>
-        <div class="alerta-motivo">${esc(a.motivo)}</div></div>
-      </div>`).join('')
+        <span class="tl-alerta-txt"><strong>${esc(a.item)} — Suíte ${esc(a.suite)}</strong><small>${esc(a.motivo)}</small></span>
+      </button>`).join('')
     : '<div class="vazio">Nenhum problema recorrente no momento.</div>';
+
+  mudarSubTela('vistoria', estadoTela('vistoria').sub||'rankings');
 }
 
 function atualizarVisibilidadeFotoVistoria(){
@@ -425,35 +471,68 @@ function calcularAlertasVistoria(un){
   return alertas.sort((a,b)=>b.quantidade-a.quantidade);
 }
 
+function passaFiltroVistoria(v){
+  const f=estadoTela('vistoria').filtro;
+  if(!f) return true;
+  const problemas=v.itens.filter(i=>i.status==='problema');
+  if(f.tipo==='suite') return String(v.suite)===f.valor;
+  if(f.tipo==='item') return problemas.some(i=>i.id===f.valor);
+  if(f.tipo==='categoria') return problemas.some(i=>categoriaDoItemVistoria(i.id)===f.valor);
+  return true;
+}
+function rotuloFiltroVistoria(f){
+  if(f.tipo==='suite') return 'Suíte '+f.valor;
+  if(f.tipo==='item') return nomeDoItemVistoria(f.valor);
+  const cat=CATEGORIAS_VISTORIA.find(c=>c.id===f.valor);
+  return cat ? cat.nome : f.valor;
+}
+
+function desenharHistoricoVistorias(){
+  const un=unidadeAtual();
+  const todas=AppEstado.dados.vistorias
+    .filter(v=>v.unidade===un && noPeriodoDoPainel(v.data) && v.itens.some(i=>i.status==='problema'))
+    .slice().sort((a,b)=> a.data<b.data?1:a.data>b.data?-1:0);
+  const estado=estadoTela('vistoria');
+  const lista=todas.filter(passaFiltroVistoria);
+
+  document.getElementById('vst-n-historico').textContent = todas.length || '';
+  document.getElementById('sub-vistorias').textContent =
+    `${nomeUnidade(un)} · ${rotuloPeriodoDoPainel()} · ${lista.length} ${lista.length===1?'vistoria':'vistorias'} com problema`;
+
+  document.getElementById('lista-vistorias').innerHTML = lista.length ? lista.slice(0,estado.limite).map(v=>{
+    const problemas=v.itens.filter(i=>i.status==='problema');
+    const resumo=problemas.slice(0,2).map(p=>p.nome).join(' · ')+(problemas.length>2?` +${problemas.length-2}`:'');
+    const fotos=v.fotos&&v.fotos.length ? `<span class="vst-linha-fotos">${v.fotos.length} ${v.fotos.length===1?'foto':'fotos'}</span>` : '';
+    return `<div class="vst-linha linha-detalhe" tabindex="0" role="button" data-click="abrirDetalhe('vistoria', '${escArg(v.id)}')">
+      <span class="vst-linha-suite">Suíte ${esc(v.suite)}</span>
+      <span class="vst-linha-quando">${dataBr(v.data)} · ${v.turno==='dia'?'Dia':'Noite'}${v.tipoVistoria==='rapida'?' · rápida':''} · ${esc(v.feitoPor)}</span>
+      <span class="vst-linha-problemas">${esc(resumo)}</span>
+      <span class="vst-linha-fim">${fotos}<span class="selo-status atrasado">${problemas.length}</span></span>
+    </div>`;
+  }).join('') : `<div class="vazio">${estado.filtro?'Nenhuma vistoria com esse filtro no período.':'Nenhuma vistoria com problema no período.'}</div>`;
+  desenharControlesDaLista('vistoria', estado.filtro?rotuloFiltroVistoria(estado.filtro):'', lista.length);
+}
+
 function desenharVistorias(){
   atualizarVisibilidadeFotoVistoria();
   desenharDashboardVistoria();
-  desenharGerenciarItensVistoria();
-  const un=unidadeAtual();
-  const lista=AppEstado.dados.vistorias.filter(v=>v.unidade===un && v.itens.some(i=>i.status==='problema'))
-    .slice().sort((a,b)=> a.data<b.data?1:a.data>b.data?-1:0);
-
-  document.getElementById('sub-vistorias').textContent =
-    `${nomeUnidade(un)} · ${lista.length} vistoria(s) com problema (o histórico não guarda as que ficaram "tudo OK").`;
-
-  document.getElementById('lista-vistorias').innerHTML = lista.length ? lista.map(v=>{
-    const problemas=v.itens.filter(i=>i.status==='problema');
-    const selo = `<span class="selo-status atrasado">${problemas.length} problema(s)</span>`;
-    const listaProblemas = `<ul class="lista-problemas">${problemas.map(p=>`<li>${esc(p.nome)}${esc(p.obs?': '+p.obs:'')}</li>`).join('')}</ul>`;
-    const fotos = v.fotos && v.fotos.length
-      ? `<div class="grade-fotos-cartao">${v.fotos.map(f=>`<img src="${esc(f)}" alt="Foto da suíte" data-click="abrirLightbox('${escArg(f)}','Suíte ${escArg(v.suite)} · ${dataBr(v.data)}')">`).join('')}</div>`
-      : '';
-    return `<div class="cartao-vistoria">
-      <div class="topo-vistoria">
-        <div><div class="titulo-vistoria">Suíte ${esc(v.suite)}${v.tipoVistoria==='rapida'?' <span class="voce-selo">(vistoria rápida)</span>':''}</div>
-        <div class="sub-vistoria">${dataBr(v.data)} · ${v.turno==='dia'?'Dia':'Noite'} · vistoriado por ${esc(v.feitoPor)}</div></div>
-        ${selo}
-      </div>
-      ${listaProblemas}
-      ${v.observacaoGeral?`<div class="sub-boleto">${esc(v.observacaoGeral)}</div>`:''}
-      ${fotos}
-    </div>`;
-  }).join('') : '<div class="vazio">Nenhuma vistoria com problema registrada nesta unidade.</div>';
+  const unidade=unidadeAtual();
+  if(AppEstado.ui.vistoriaUnidade!==unidade){
+    // primeira abertura ou troca de unidade: guarda o que estava sendo preenchido e carrega o rascunho da nova
+    if(AppEstado.ui.vistoriaUnidade) salvarRascunhoVistoria();
+    AppEstado.ui.vistoriaUnidade=unidade;
+    estadoTela('vistoria').filtro=null;
+    restaurarRascunhoVistoria();
+    AppEstado.ui.checklistVistoriaDesatualizado=false;
+    montarChecklistVistoria();
+  }else if(AppEstado.ui.checklistVistoriaDesatualizado){
+    // o diretor mudou as perguntas no Sistema: remonta a lista; as marcações ficam no estado e voltam
+    AppEstado.ui.checklistVistoriaDesatualizado=false;
+    montarChecklistVistoria();
+  }
+  desenharHistoricoVistorias();
+  document.getElementById('tl-vistoria-aba-analise').classList.toggle('oculto', !abasVistoriaDisponiveis());
+  mudarAbaTela('vistoria', estadoTela('vistoria').aba||'registrar');
 }
 
 /* =========== MANUTENÇÃO DE TERCEIROS =========== */
@@ -531,77 +610,98 @@ function calcularAlertasManutencao(un){
   return alertas.sort((a,b)=>b.quantidade-a.quantidade);
 }
 
+// Dia do plantão (08h às 08h, horário de Belém) de um carimbo de hora: um chamado feito de madrugada
+// pertence ao plantão do dia anterior, como no servidor — assim ele cai no período do painel.
+const formatadorDiaPlantao=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Belem'});
+function diaDoPlantaoDe(carimbo){
+  const t=new Date(carimbo);
+  if(isNaN(t)) return String(carimbo||'').slice(0,10);
+  return formatadorDiaPlantao.format(new Date(t.getTime()-8*60*60*1000));
+}
+
+function passaFiltroManutencao(m){
+  const f=estadoTela('manutencao').filtro;
+  if(!f) return true;
+  if(f.tipo==='servico') return m.servico===f.valor;
+  if(f.tipo==='suite') return String(m.suite||'')===f.valor;
+  return true;
+}
+function rotuloFiltroManutencao(f){
+  return f.tipo==='suite' ? 'Suíte '+f.valor : nomeServicoManutencao(f.valor);
+}
+
 function desenharDashboardManutencao(){
   const painel=document.getElementById('painel-dashboard-manutencao');
   if(!painel || !usuario) return;
   const podeVer = podeVerDashboardsUsuario(usuario);
   painel.classList.toggle('oculto', !podeVer);
+  document.getElementById('tl-manutencao-aba-analise').classList.toggle('oculto', !podeVer);
   if(!podeVer) return;
 
   const un=unidadeAtual();
-  const desde=diaMenos(29);
-  const lista=AppEstado.dados.manutencoes.filter(m=>m.unidade===un && m.registradoEm>=desde);
+  const lista=AppEstado.dados.manutencoes.filter(m=>m.unidade===un && noPeriodoDoPainel(diaDoPlantaoDe(m.registradoEm)));
   const suitesDistintas=new Set(lista.filter(m=>m.suite).map(m=>m.suite)).size;
   const alertas=calcularAlertasManutencao(un);
 
-  document.getElementById('sub-dashboard-manutencao').textContent = `${nomeUnidade(un)} · últimos 30 dias`;
-  document.getElementById('grade-stats-manutencao').innerHTML = [
-    cartaoKpi({
-      rotulo:'Chamados no período',
-      valor:String(lista.length),
-      destaque:true,
-      apoio:`${suitesDistintas} suíte(s) diferente(s) atendida(s)`
-    }),
-    cartaoKpi({
-      rotulo:'Suítes atendidas',
-      valor:String(suitesDistintas),
-      apoio:'cobertura de suítes com chamado'
-    }),
-    cartaoKpi({
-      rotulo:'Alertas de prioridade',
-      valor:String(alertas.length),
-      classeValor:alertas.length ? 'negativo' : 'positivo',
-      apoio:alertas.length ? 'recorrência de 2+ vezes em 30 dias' : 'nenhuma reincidência crítica'
-    })
-  ].join('');
+  document.getElementById('sub-dashboard-manutencao').textContent = `${nomeUnidade(un)} · ${rotuloPeriodoDoPainel()}`;
+  document.getElementById('grade-stats-manutencao').innerHTML =
+      statTelaHTML(lista.length,'chamados')
+    + statTelaHTML(suitesDistintas,'suítes atendidas')
+    + statTelaHTML(alertas.length,'alertas de prioridade', alertas.length?'ruim':'bom');
 
-  const contagemServico={};
-  lista.forEach(m=> contagemServico[nomeServicoManutencao(m.servico)]=(contagemServico[nomeServicoManutencao(m.servico)]||0)+1);
-  const rankingServico=Object.entries(contagemServico).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  document.getElementById('ranking-servico-manutencao').innerHTML = rankingServico.length
-    ? barras(rankingServico.map(([nome,valor])=>({nome,valor})), rankingServico[0][1], 's', false)
-    : '<div class="vazio">Nenhum chamado no período.</div>';
+  const porServico={}, porSuite={};
+  lista.forEach(m=>{
+    const s=porServico[m.servico] || (porServico[m.servico]={chave:m.servico, nome:nomeServicoManutencao(m.servico), valor:0});
+    s.valor++;
+    if(m.suite) porSuite[m.suite]=(porSuite[m.suite]||0)+1;
+  });
+  const ordenar=(a,b)=>b.valor-a.valor;
+  document.getElementById('ranking-servico-manutencao').innerHTML = rankingFiltroHTML('manutencao',
+    Object.values(porServico).sort(ordenar).slice(0,6), 'servico', 'Nenhum chamado no período.', 'neutra');
+  document.getElementById('ranking-suite-manutencao').innerHTML = rankingFiltroHTML('manutencao',
+    Object.entries(porSuite).map(([suite,valor])=>({chave:suite, nome:'Suíte '+suite, valor})).sort(ordenar).slice(0,6),
+    'suite', 'Nenhum chamado em suíte no período.', 'neutra');
 
-  const contagemSuite={};
-  lista.filter(m=>m.suite).forEach(m=> contagemSuite[m.suite]=(contagemSuite[m.suite]||0)+1);
-  const rankingSuite=Object.entries(contagemSuite).sort((a,b)=>b[1]-a[1]).slice(0,6);
-  document.getElementById('ranking-suite-manutencao').innerHTML = rankingSuite.length
-    ? barras(rankingSuite.map(([nome,valor])=>({nome:'Suíte '+nome,valor})), rankingSuite[0][1], 's', false)
-    : '<div class="vazio">Nenhum chamado em suíte no período.</div>';
-
+  document.getElementById('man-n-recorrentes').textContent = alertas.length || '';
+  document.getElementById('man-n-analise').textContent = alertas.length || '';
   document.getElementById('alertas-manutencao').innerHTML = alertas.length
-    ? alertas.map(a=>`<div class="alerta-item cursor-padrao">
+    ? alertas.map(a=>`<button type="button" class="tl-alerta" title="Ver os chamados deste serviço" data-click="filtrarTela('manutencao','servico','${escArg(a.servico)}')">
         <span class="selo-alerta atipico">Prioridade</span>
-        <div class="alerta-corpo"><div class="alerta-titulo">${esc(nomeServicoManutencao(a.servico))}${esc(a.suite?' — Suíte '+a.suite:'')}</div>
-        <div class="alerta-motivo">${esc(a.motivo)}</div></div>
-      </div>`).join('')
+        <span class="tl-alerta-txt"><strong>${esc(nomeServicoManutencao(a.servico))}${esc(a.suite?' — Suíte '+a.suite:'')}</strong><small>${esc(a.motivo)}</small></span>
+      </button>`).join('')
     : '<div class="vazio">Nenhum alerta de prioridade no momento.</div>';
+
+  mudarSubTela('manutencao', estadoTela('manutencao').sub||'rankings');
+}
+
+function desenharListaManutencao(){
+  const un=unidadeAtual();
+  const estado=estadoTela('manutencao');
+  const todas=AppEstado.dados.manutencoes.filter(m=>m.unidade===un && noPeriodoDoPainel(diaDoPlantaoDe(m.registradoEm)))
+    .slice().sort((a,b)=> a.registradoEm<b.registradoEm?1:-1);
+  const lista=todas.filter(passaFiltroManutencao);
+
+  document.getElementById('man-n-chamados').textContent = todas.length || '';
+  document.getElementById('sub-manutencao').textContent =
+    `${nomeUnidade(un)} · ${rotuloPeriodoDoPainel()} · ${lista.length} ${lista.length===1?'chamado':'chamados'}`;
+  document.getElementById('lista-manutencao').innerHTML = lista.length ? lista.slice(0,estado.limite).map(m=>{
+    const suiteTxt=m.suite?'Suíte '+m.suite:'';
+    return `<div class="man-linha linha-detalhe" tabindex="0" role="button" data-click="abrirDetalhe('manutencao', '${escArg(m.id)}')">
+      <span class="man-linha-data">${dataBr(diaDoPlantaoDe(m.registradoEm))}</span>
+      <span class="man-linha-servico">${esc(nomeServicoManutencao(m.servico))}</span>
+      <span class="man-linha-desc">${esc(m.especificacao)} · ${esc(m.prestador)}</span>
+      <span class="man-linha-suite">${esc(suiteTxt)}</span>
+      <button class="btn-mini" data-click="excluirManutencao('${escArg(m.id)}')">Excluir</button>
+    </div>`;
+  }).join('')
+    : `<div class="vazio">${estado.filtro?'Nenhum chamado com esse filtro no período.':'Nenhum chamado registrado nesta unidade no período.'}</div>`;
+  desenharControlesDaLista('manutencao', estado.filtro?rotuloFiltroManutencao(estado.filtro):'', lista.length);
 }
 
 function desenharManutencao(){
   desenharDashboardManutencao();
-  const un=unidadeAtual();
-  document.getElementById('titulo-manutencao').textContent='Chamados de '+nomeUnidade(un);
-  const lista=AppEstado.dados.manutencoes.filter(m=>m.unidade===un).slice().sort((a,b)=> a.registradoEm<b.registradoEm?1:-1);
-  document.getElementById('tab-manutencao').innerHTML = lista.length ? lista.map(m=>`
-    <tr>
-      <td>${dataBr(m.registradoEm)}</td>
-      <td>${esc(nomeServicoManutencao(m.servico))}</td>
-      <td>${esc(m.especificacao)}</td>
-      <td>${esc(m.prestador)}</td>
-      <td>${esc(m.suite||'—')}</td>
-      <td class="n"><button class="btn-mini" data-click="excluirManutencao('${escArg(m.id)}')">Excluir</button></td>
-    </tr>`).join('') : '<tr><td colspan="6" class="vazio">Nenhum chamado registrado nesta unidade.</td></tr>';
+  desenharListaManutencao();
+  mudarAbaTela('manutencao', estadoTela('manutencao').aba||'registrar');
 }
 
 /* =========== CONSUMO DO PLANTÃO =========== */
@@ -692,73 +792,124 @@ async function excluirConsumoPlantao(id){
   desenharConsumoPlantao();
 }
 
+function passaFiltroConsumo(c){
+  const f=estadoTela('consumo').filtro;
+  if(!f) return true;
+  if(f.tipo==='produto') return c.itens.some(it=>it.produto===f.valor);
+  return true;
+}
+
 function desenharDashboardConsumoPlantao(){
   const painel=document.getElementById('painel-dashboard-consumo-plantao');
   if(!painel || !usuario) return;
   const podeVer = podeVerDashboardsUsuario(usuario);
   painel.classList.toggle('oculto', !podeVer);
+  document.getElementById('tl-consumo-aba-analise').classList.toggle('oculto', !podeVer);
   if(!podeVer) return;
 
   const un=unidadeAtual();
-  const desde=diaMenos(29);
-  const lista=AppEstado.dados.consumosPlantao.filter(c=>c.unidade===un && c.registradoEm>=desde);
+  const lista=AppEstado.dados.consumosPlantao.filter(c=>c.unidade===un && noPeriodoDoPainel(c.data));
   const totalItens=lista.reduce((s,c)=>s+c.itens.reduce((s2,it)=>s2+it.quantidade,0),0);
   const plantoesDia=lista.filter(c=>c.turno==='dia').length;
   const plantoesNoite=lista.filter(c=>c.turno==='noite').length;
-  const mediaPorPlantao=lista.length ? (totalItens/lista.length).toFixed(1) : '0';
+  const media=lista.length ? (totalItens/lista.length).toFixed(1) : '0';
 
-  document.getElementById('sub-dashboard-consumo-plantao').textContent = `${nomeUnidade(un)} · últimos 30 dias`;
-  document.getElementById('grade-stats-consumo-plantao').innerHTML = [
-    cartaoKpi({
-      rotulo:'Itens consumidos (total)',
-      valor:String(totalItens),
-      classeValor:'positivo',
-      destaque:true,
-      apoio:`média de ${mediaPorPlantao} item(ns) por plantão`
-    }),
-    cartaoKpi({
-      rotulo:'Plantões registrados',
-      valor:String(lista.length),
-      apoio:`Dia ${plantoesDia} · Noite ${plantoesNoite}`
-    }),
-    cartaoKpi({
-      rotulo:'Média por plantão',
-      valor:mediaPorPlantao,
-      apoio:'itens consumidos / plantão'
-    })
-  ].join('');
+  document.getElementById('sub-dashboard-consumo-plantao').textContent = `${nomeUnidade(un)} · ${rotuloPeriodoDoPainel()}`;
+  document.getElementById('grade-stats-consumo-plantao').innerHTML =
+      statTelaHTML(totalItens,'itens consumidos')
+    + statTelaHTML(lista.length,'plantões')
+    + statTelaHTML(media,'itens por plantão')
+    + statTelaHTML(plantoesDia,'de dia','mudo')
+    + statTelaHTML(plantoesNoite,'de noite','mudo');
 
-  const contagemProduto={};
+  const porProduto={};
   lista.forEach(c=> c.itens.forEach(it=>{
-    contagemProduto[it.produto]=(contagemProduto[it.produto]||0)+it.quantidade;
+    const p=porProduto[it.produto] || (porProduto[it.produto]={chave:it.produto, nome:it.produto, valor:0});
+    p.valor+=it.quantidade;
   }));
-  const ranking=Object.entries(contagemProduto).sort((a,b)=>b[1]-a[1]).slice(0,8);
-  document.getElementById('ranking-consumo-plantao').innerHTML = ranking.length
-    ? barras(ranking.map(([nome,valor])=>({nome,valor})), ranking[0][1], 's', false)
-    : '<div class="vazio">Nenhum consumo registrado no período.</div>';
+  document.getElementById('ranking-consumo-plantao').innerHTML = rankingFiltroHTML('consumo',
+    Object.values(porProduto).sort((a,b)=>b.valor-a.valor).slice(0,8), 'produto', 'Nenhum consumo registrado no período.', 'neutra');
+}
+
+function desenharListaConsumo(){
+  const un=unidadeAtual();
+  const estado=estadoTela('consumo');
+  const todas=AppEstado.dados.consumosPlantao.filter(c=>c.unidade===un && noPeriodoDoPainel(c.data))
+    .slice().sort((a,b)=> a.registradoEm<b.registradoEm?1:-1);
+  const lista=todas.filter(passaFiltroConsumo);
+
+  document.getElementById('con-n-registros').textContent = todas.length || '';
+  document.getElementById('sub-consumo-plantao').textContent =
+    `${nomeUnidade(un)} · ${rotuloPeriodoDoPainel()} · ${lista.length} ${lista.length===1?'registro':'registros'}`;
+  // o diálogo de cada linha traz a lista completa de itens
+  document.getElementById('lista-consumo-plantao').innerHTML = lista.length ? lista.slice(0,estado.limite).map(c=>{
+    const itensTxt=c.itens.slice(0,3).map(it=>`${it.quantidade}x ${esc(it.produto)}`).join(', ');
+    const resto=c.itens.length-3;
+    return `<div class="con-linha linha-detalhe" tabindex="0" role="button" data-click="abrirDetalhe('consumoPlantao', '${escArg(c.id)}')">
+      <span class="con-linha-data">${dataBr(c.data)}</span>
+      <span class="selo ${c.turno}">${c.turno==='dia'?'Dia':'Noite'}</span>
+      <span class="con-linha-itens">${itensTxt}${resto>0?`<span class="itens-resumo-mais">+${resto}</span>`:''}</span>
+      <span class="con-linha-por">${esc(c.criadoPor)}</span>
+      <button class="btn-mini" data-click="excluirConsumoPlantao('${escArg(c.id)}')">Excluir</button>
+    </div>`;
+  }).join('') : `<div class="vazio">${estado.filtro?'Nenhum registro com esse produto no período.':'Nenhum consumo registrado nesta unidade no período.'}</div>`;
+  desenharControlesDaLista('consumo', estado.filtro?estado.filtro.valor:'', lista.length);
 }
 
 function desenharConsumoPlantao(){
   desenharDashboardConsumoPlantao();
-  const datalist = document.getElementById('lista-produtos-consumo');
-  if(datalist){
-    const prods = (AppEstado.dados.produtos||[]).filter(p=>p.ativo);
-    datalist.innerHTML = prods.map(p => {
-      const precoTxt = p.precoVenda > 0 ? ` (R$ ${p.precoVenda.toFixed(2)})` : '';
-      return `<option value="${esc(p.nome)}">${esc(p.categoria || 'Geral')}${precoTxt}</option>`;
-    }).join('');
-  }
-  const un=unidadeAtual();
-  document.getElementById('titulo-consumo-plantao').textContent='Registros de '+nomeUnidade(un);
-  const lista=AppEstado.dados.consumosPlantao.filter(c=>c.unidade===un).slice().sort((a,b)=> a.registradoEm<b.registradoEm?1:-1);
-  document.getElementById('tab-consumo-plantao').innerHTML = lista.length ? lista.map(c=>{
-    const itensTxt=c.itens.map(it=>`${it.quantidade}x ${esc(it.produto)}`).join(', ');
-    return `<tr>
-      <td>${dataBr(c.data)}</td>
-      <td><span class="selo ${c.turno}">${c.turno==='dia'?'Dia':'Noite'}</span></td>
-      <td>${itensTxt}</td>
-      <td>${esc(c.criadoPor)}</td>
-      <td class="n"><button class="btn-mini" data-click="excluirConsumoPlantao('${escArg(c.id)}')">Excluir</button></td>
-    </tr>`;
-  }).join('') : '<tr><td colspan="5" class="vazio">Nenhum consumo registrado nesta unidade.</td></tr>';
+  prepararComboProdutos('fcp-produto','precoVenda');
+  desenharListaConsumo();
+  mudarAbaTela('consumo', estadoTela('consumo').aba||'registrar');
 }
+
+/* =========== VISUALIZAÇÃO (dialog de detalhes) =========== */
+registrarDetalhe('vistoria', id=>{
+  const v=AppEstado.dados.vistorias.find(x=>x.id===id);
+  if(!v) return null;
+  const problemas=v.itens.filter(i=>i.status==='problema');
+  const campos=[
+    {r:'Unidade', v:nomeUnidade(v.unidade)},
+    {r:'Data', v:dataBr(v.data)},
+    {r:'Turno', v:nomeTurno(v.turno)},
+    {r:'Tipo', v:v.tipoVistoria==='rapida'?'Rápida':'Completa'},
+    {r:'Feita por', v:v.feitoPor||'—'},
+    {r:'Itens verificados', v:`${v.itens.length} (${problemas.length} com problema)`},
+    {r:'Observação geral', v:v.observacaoGeral, largo:true},
+    ...problemas.map(i=>({r:i.nome, v:i.obs||'Com problema', tom:'vermelho', largo:true}))
+  ];
+  return {tipo:'Vistoria', titulo:`Suíte ${v.suite}`, campos, foto:(v.fotos&&v.fotos[0])||'', rotuloFoto:'Foto da vistoria',
+    legenda:`Suíte ${v.suite} · ${dataBr(v.data)}`};
+});
+
+registrarDetalhe('manutencao', id=>{
+  const m=AppEstado.dados.manutencoes.find(x=>x.id===id);
+  if(!m) return null;
+  return {
+    tipo:'Chamado de manutenção', titulo:nomeServicoManutencao(m.servico),
+    campos:[
+      {r:'Unidade', v:nomeUnidade(m.unidade)},
+      {r:'Serviço', v:nomeServicoManutencao(m.servico)},
+      {r:'Suíte', v:m.suite||'—'},
+      {r:'Prestador', v:m.prestador||'—'},
+      {r:'Especificação', v:m.especificacao, largo:true},
+      {r:'Registrado em', v:dataBr(diaDoPlantaoDe(m.registradoEm))},
+      {r:'Registrado por', v:m.criadoPor||'—'}
+    ]
+  };
+});
+
+registrarDetalhe('consumoPlantao', id=>{
+  const c=AppEstado.dados.consumosPlantao.find(x=>x.id===id);
+  if(!c) return null;
+  const total=c.itens.reduce((s,it)=>s+(Number(it.quantidade)||0),0);
+  return {
+    tipo:'Consumo do plantão', titulo:`${dataBr(c.data)} · Turno ${nomeTurno(c.turno)}`,
+    campos:[
+      {r:'Unidade', v:nomeUnidade(c.unidade)},
+      {r:'Registrado por', v:c.criadoPor||'—'},
+      {r:'Total de itens', v:String(total)},
+      ...c.itens.map(it=>({r:it.produto, v:`${it.quantidade}x`}))
+    ]
+  };
+});

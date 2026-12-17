@@ -182,7 +182,9 @@ CREATE TABLE itens_vistoria_catalogo (
   id          TEXT PRIMARY KEY,   -- 'garagem_limpa','chao_banheiro', etc.
   categoria   TEXT NOT NULL CHECK (categoria IN ('garagem','banheiro','quarto','consumo')),
   nome        TEXT NOT NULL,
-  na_rapida   BOOLEAN NOT NULL DEFAULT false  -- entra na vistoria rápida de início de plantão?
+  na_rapida   BOOLEAN NOT NULL DEFAULT false, -- entra na vistoria rápida de início de plantão?
+  ordem       INT NOT NULL DEFAULT 0,       -- posição da pergunta dentro da categoria
+  ativo       BOOLEAN NOT NULL DEFAULT true   -- false = pergunta removida (some do formulário, fica no histórico)
 );
 
 CREATE TABLE vistorias (
@@ -345,6 +347,11 @@ INSERT INTO itens_vistoria_catalogo (id, categoria, nome, na_rapida) VALUES
   ('higiene','consumo','Sabonete e produtos de higiene repostos', false),
   ('conveniencia','consumo','Preservativos e itens de conveniência repostos', false),
   ('consumo_conferido','consumo','Consumo do frigobar conferido', true);
+
+-- ordem inicial = ordem do cadastro acima, dentro de cada categoria
+UPDATE itens_vistoria_catalogo c SET ordem = r.n
+FROM (SELECT id, row_number() OVER (PARTITION BY categoria ORDER BY ctid) AS n FROM itens_vistoria_catalogo) r
+WHERE c.id = r.id;
 
 -- ============================================================
 -- CATÁLOGO DE PRODUTOS (FRIGOBAR / REVENDA / CONSUMO)
