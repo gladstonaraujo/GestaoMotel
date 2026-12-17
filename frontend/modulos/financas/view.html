@@ -1,6 +1,7 @@
 <section id="tela-financas" class="oculto">
   <div class="fin-abas" role="tablist" aria-label="Seções de Finanças">
     <button role="tab" id="fin-aba-resumo" class="fin-aba" aria-selected="true" aria-controls="fin-painel-resumo" data-click="mudarAbaFinancas('resumo')">Resumo</button>
+    <button role="tab" id="fin-aba-evolucao" class="fin-aba" aria-selected="false" tabindex="-1" aria-controls="fin-painel-evolucao" data-click="mudarAbaFinancas('evolucao')">Evolução</button>
     <button role="tab" id="fin-aba-pagar" class="fin-aba" aria-selected="false" tabindex="-1" aria-controls="fin-painel-pagar" data-click="mudarAbaFinancas('pagar')">A pagar</button>
     <button role="tab" id="fin-aba-movimentos" class="fin-aba" aria-selected="false" tabindex="-1" aria-controls="fin-painel-movimentos" data-click="mudarAbaFinancas('movimentos')">Movimentos</button>
     <button role="tab" id="fin-aba-compras" class="fin-aba" aria-selected="false" tabindex="-1" aria-controls="fin-painel-compras" data-click="mudarAbaFinancas('compras')">Compras</button>
@@ -46,6 +47,54 @@
     <h3 id="fin-t-mais">Mais em Finanças</h3>
     <div class="fin-mais-lista" id="fin-mais-lista"></div>
   </nav>
+  </div>
+
+  <div id="fin-painel-evolucao" class="oculto" role="tabpanel" aria-labelledby="fin-aba-evolucao">
+    <div class="fin-filtros fin-mes">
+      <button type="button" class="btn-mini" id="fin-ev-anterior" data-click="mudarMesEvolucao(-1)" aria-label="Mês anterior">‹</button>
+      <div class="fin-filtro"><label for="fin-ev-mes">Mês</label>
+        <input type="month" id="fin-ev-mes" data-change="desenharEvolucaoFinancas()"></div>
+      <button type="button" class="btn-mini" id="fin-ev-proximo" data-click="mudarMesEvolucao(1)" aria-label="Próximo mês">›</button>
+      <button type="button" class="btn-mini" data-click="mudarMesEvolucao(0)">Este mês</button>
+      <div class="fin-filtro fin-ev-modo"><label for="fin-ev-modo">Acumulado</label>
+        <select id="fin-ev-modo" data-change="desenharEvolucaoFinancas()">
+          <option value="mes">Zera a cada mês</option><option value="continuo">Continua entre os meses</option>
+        </select></div>
+    </div>
+
+    <div class="fin-hero">
+      <div class="fin-resultado">
+        <span class="fin-rotulo" id="fin-ev-rotulo">Resultado do mês</span>
+        <strong class="fin-numeral num" id="fin-ev-resultado">—</strong>
+        <div class="fin-variacao" id="fin-ev-variacao"></div>
+        <p class="fin-nota" id="fin-ev-nota">Soma dia a dia: caixa do dia menos as despesas pagas fora do caixa naquele dia.</p>
+      </div>
+      <dl class="fin-razao" id="fin-ev-razao"></dl>
+    </div>
+
+    <section class="fin-bloco fin-ev-bloco" aria-labelledby="fin-t-ev-acum">
+      <div class="fin-bloco-topo"><h3 id="fin-t-ev-acum">Resultado acumulado no mês</h3><span class="fin-bloco-apoio fin-ev-legenda" id="fin-ev-legenda"></span></div>
+      <p class="fin-nota fin-ev-explica" id="fin-ev-explica"></p>
+      <div id="fin-ev-grafico-acum"></div>
+    </section>
+
+    <section class="fin-bloco fin-ev-bloco" aria-labelledby="fin-t-ev-dia">
+      <div class="fin-bloco-topo"><h3 id="fin-t-ev-dia">Resultado de cada dia</h3><span class="fin-bloco-apoio" id="fin-ev-destaques"></span></div>
+      <div id="fin-ev-grafico-dia"></div>
+    </section>
+
+    <section class="fin-bloco fin-ev-bloco" aria-labelledby="fin-t-ev-tab">
+      <div class="fin-bloco-topo"><h3 id="fin-t-ev-tab">Dia a dia</h3></div>
+      <div class="fin-tabela-rolagem">
+        <table class="dados">
+          <thead><tr>
+            <th>Dia</th><th class="n">Entradas</th><th class="n">Saídas</th><th class="n">Fora do caixa</th><th class="n">Resultado</th><th class="n">Acumulado</th>
+          </tr></thead>
+          <tbody id="fin-ev-tabela"></tbody>
+          <tfoot id="fin-ev-total"></tfoot>
+        </table>
+      </div>
+    </section>
   </div>
 
   <div id="fin-painel-movimentos" class="oculto" role="tabpanel" aria-labelledby="fin-aba-movimentos">

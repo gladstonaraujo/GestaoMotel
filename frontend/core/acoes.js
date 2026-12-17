@@ -27,7 +27,7 @@ const ACOES_PERMITIDAS = new Set([
   'salvarManutencao','salvarNotaFiscal','salvarParcela','salvarProdutoVencido',
   'salvarRevpar','salvarUsuario','salvarVistoria','usarAbasPadrao',
   'filtrarImpostos','limparFiltrosImpostos',
-  'abrirCompra','desenharFechamentoDeTurno','atualizarConferenciaTurno','fecharTurno','reabrirTurno','abrirNovoLancamento','fecharNovoLancamento','desenharMovimentosFinancas','mudarAbaFinancas','desenharAPagarCompleto','abrirPagamento','aoMudarUnidade','alternarListaUnidades','alternarUnidadeMulti','marcarTodasUnidades','manterUmaUnidade','abrirNovaConta','fecharNovaConta','mudarModoConta','anexarFotoConta','removerFotoConta','salvarNovaConta','fecharPagamento','confirmarPagamento','copiarCodigoPagamento','irParaOrigemPagamento',
+  'abrirCompra','desenharFechamentoDeTurno','atualizarConferenciaTurno','fecharTurno','reabrirTurno','abrirNovoLancamento','fecharNovoLancamento','desenharMovimentosFinancas','desenharEvolucaoFinancas','mudarMesEvolucao','mudarAbaFinancas','desenharAPagarCompleto','abrirPagamento','aoMudarUnidade','alternarListaUnidades','alternarUnidadeMulti','marcarTodasUnidades','manterUmaUnidade','abrirNovaConta','fecharNovaConta','mudarModoConta','anexarFotoConta','removerFotoConta','salvarNovaConta','fecharPagamento','confirmarPagamento','copiarCodigoPagamento','irParaOrigemPagamento',
   'abrirDialogTiposDespesa','fecharDialogTiposDespesa','salvarTipoDespesa','renomearTipoDespesa','alternarTipoDespesa','excluirTipoDespesa',
   'editarProdutoCatalogo','alternarStatusProduto','salvarProdutoCatalogo','limparFormProduto',
   'abrirDialogNovoProduto','fecharDialogProduto',

@@ -94,6 +94,7 @@ function desenharFinancas(){
   desenharAPagarFinancas(unidade);
   desenharSaidasFinancas(unidade, datas);
   desenharAPagarCompleto();
+  desenharEvolucaoFinancas();
   desenharMovimentosFinancas();
   desenharComprasFinancas();
   desenharFechamentoDeTurno();
@@ -228,8 +229,252 @@ async function confirmarPagamento(){
   setTimeout(()=>{ if(aviso.textContent.startsWith('Pago:')) aviso.textContent=''; },6000);
 }
 
+/* ---------- Evolução: dia a dia, mês a mês ---------- */
+const diasNoMesFin = mes => { const [a,m]=mes.split('-').map(Number); return new Date(a,m,0).getDate(); };
+function deslocarMesFin(mes,n){
+  const [a,m]=mes.split('-').map(Number), d=new Date(a,m-1+n,1);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+function nomeDoMesFin(mes){
+  const [a,m]=mes.split('-').map(Number);
+  return new Date(a,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+}
+
+// Um registro por dia do mês, de 1 até `ate`: entradas, saídas do caixa, despesas pagas fora do
+// caixa (pela data do pagamento), resultado do dia e resultado acumulado.
+function serieDiariaDoMes(unidade, mes, ate, inicial=0){
+  const ent={}, sai={}, fora={};
+  const somarEm=(mapa,dia,valor)=>{ mapa[dia]=(mapa[dia]||0)+valor; };
+  for(const l of AppEstado.dados.lancamentos){
+    if(!l.data.startsWith(mes) || !emUnidades(l.unidade,unidade)) continue;
+    somarEm(l.tipo==='entrada' ? ent : sai, l.data, l.valor);
+  }
+  for(const c of AppEstado.dados.contasFixas){
+    if(c.status!=='pago' || !c.dataPagamento || !emUnidades(c.unidade,unidade)) continue;
+    const dia=String(c.dataPagamento).slice(0,10);
+    if(dia.startsWith(mes)) somarEm(fora,dia,c.valor);
+  }
+  let acum=inicial;
+  return Array.from({length:ate},(_,i)=>{
+    const dia=`${mes}-${String(i+1).padStart(2,'0')}`;
+    const e=ent[dia]||0, s=sai[dia]||0, f=fora[dia]||0;
+    const resultado=e-s-f;
+    acum+=resultado;
+    return {n:i+1, dia, e, s, f, resultado, acum, movimento:(e||s||f)!==0};
+  });
+}
+
+// Resultado de tudo que veio antes do mês (entradas − saídas − despesas fora do caixa).
+function saldoAnteriorAoMes(unidade, mes){
+  const limite=mes+'-01';
+  let saldo=0;
+  for(const l of AppEstado.dados.lancamentos){
+    if(l.data>=limite || !emUnidades(l.unidade,unidade)) continue;
+    saldo+=l.tipo==='entrada' ? l.valor : -l.valor;
+  }
+  for(const c of AppEstado.dados.contasFixas){
+    if(c.status!=='pago' || !c.dataPagamento || !emUnidades(c.unidade,unidade)) continue;
+    if(String(c.dataPagamento).slice(0,10)<limite) saldo-=c.valor;
+  }
+  return saldo;
+}
+
+function diasVisiveisDoMes(mes){
+  const mesHoje=hoje().slice(0,7);
+  if(mes<mesHoje) return diasNoMesFin(mes);
+  return mes===mesHoje ? parseInt(hoje().slice(8,10),10) : 0;
+}
+
+function eixoY(min,max,altura,mT,mB){
+  const area=altura-mT-mB;
+  return v => mT + area - ((v-min)/((max-min)||1))*area;
+}
+
+function graficoAcumuladoEvolucao(atual, anterior, diasNoMes, incluirZero=true){
+  const W=760, H=250, mE=70, mD=26, mT=30, mB=30;
+  const valores=[...(incluirZero?[0]:[]), ...atual.map(d=>d.acum), ...anterior.map(d=>d.acum)];
+  const min=Math.min(...valores), max=Math.max(...valores);
+  const y=eixoY(min,max,H,mT,mB);
+  const base=H-mB;
+  const x=n => mE + ((n-1)/((diasNoMes-1)||1))*(W-mE-mD);
+  const pts=lista => lista.map(d=>`${x(d.n).toFixed(1)},${y(d.acum).toFixed(1)}`);
+  const marcas=[1,8,15,22,diasNoMes].filter((n,i,a)=>a.indexOf(n)===i && n<=diasNoMes);
+  const eixoValores=[...new Set([max,...(incluirZero?[0]:[]),min])];
+  const ultimo=atual[atual.length-1];
+  const fds=dia=>[0,6].includes(new Date(dia+'T12:00:00').getDay());
+  const area=atual.length>1
+    ? `M${x(atual[0].n).toFixed(1)},${base} L${pts(atual).join(' L')} L${x(ultimo.n).toFixed(1)},${base} Z` : '';
+  const larguraDia=(W-mE-mD)/((diasNoMes-1)||1);
+  const rotuloX=Math.min(W-mD-4,Math.max(mE+30,x(ultimo.n)));
+  return `<svg viewBox="0 0 ${W} ${H}" class="fin-ev-svg fin-ev-acum-svg" role="img" aria-label="Resultado acumulado dia a dia">
+    <defs>
+      <linearGradient id="fin-ev-grad-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acento)" stop-opacity=".28"/><stop offset="1" stop-color="var(--acento)" stop-opacity="0"/></linearGradient>
+    </defs>
+    ${atual.filter(d=>fds(d.dia)).map(d=>`<rect x="${(x(d.n)-larguraDia/2).toFixed(1)}" y="${mT-10}" width="${larguraDia.toFixed(1)}" height="${base-mT+10}" class="fin-ev-fds-faixa"/>`).join('')}
+    ${eixoValores.map(v=>`<line x1="${mE}" y1="${y(v).toFixed(1)}" x2="${W-mD}" y2="${y(v).toFixed(1)}" class="${v===0?'fin-ev-zero-linha':'fin-ev-grade'}"/>
+    <text x="${mE-8}" y="${(y(v)+4).toFixed(1)}" text-anchor="end" class="fin-ev-texto">${fmt(v)}</text>`).join('')}
+    ${marcas.map(n=>`<text x="${x(n).toFixed(1)}" y="${H-9}" text-anchor="middle" class="fin-ev-texto">${n}</text>`).join('')}
+    ${anterior.length>1 ? `<polyline points="${pts(anterior).join(' ')}" class="fin-ev-linha anterior"/>` : ''}
+    ${area ? `<path d="${area}" fill="url(#fin-ev-grad-area)"/>` : ''}
+    ${atual.length>1 ? `<polyline points="${pts(atual).join(' ')}" class="fin-ev-linha"/>` : ''}
+    ${atual.map(d=>`<g class="fin-ev-ponto-grupo">
+      <rect x="${(x(d.n)-larguraDia/2).toFixed(1)}" y="${mT-10}" width="${larguraDia.toFixed(1)}" height="${base-mT+10}" class="fin-ev-faixa"/>
+      <line x1="${x(d.n).toFixed(1)}" y1="${y(d.acum).toFixed(1)}" x2="${x(d.n).toFixed(1)}" y2="${base}" class="fin-ev-guia"/>
+      <circle cx="${x(d.n).toFixed(1)}" cy="${y(d.acum).toFixed(1)}" r="3" class="fin-ev-ponto"/>
+      <text x="${Math.min(W-mD-40,Math.max(mE+40,x(d.n))).toFixed(1)}" y="${(y(d.acum)-12).toFixed(1)}" text-anchor="middle" class="fin-ev-valor-ponto">Dia ${d.n}: ${fmt(d.acum)}</text>
+      <title>Dia ${d.n}: ${fmt(d.acum)} acumulado</title>
+    </g>`).join('')}
+    ${ultimo ? `<circle cx="${x(ultimo.n).toFixed(1)}" cy="${y(ultimo.acum).toFixed(1)}" r="9" class="fin-ev-halo"/>
+    <circle cx="${x(ultimo.n).toFixed(1)}" cy="${y(ultimo.acum).toFixed(1)}" r="5" class="fin-ev-ponto-final"/>
+    <text x="${rotuloX.toFixed(1)}" y="${(y(ultimo.acum)-16).toFixed(1)}" text-anchor="middle" class="fin-ev-final">${fmt(ultimo.acum)}</text>` : ''}
+  </svg>`;
+}
+
+function graficoBarrasEvolucao(atual, diasNoMes){
+  const W=760, H=230, mE=70, mD=14, mT=26, mB=30;
+  const comMov=atual.filter(d=>d.movimento);
+  const valores=[0, ...atual.map(d=>d.resultado)];
+  const min=Math.min(...valores), max=Math.max(...valores);
+  const y=eixoY(min,max,H,mT,mB), y0=y(0);
+  const passo=(W-mE-mD)/diasNoMes, largura=Math.max(4,passo*0.7);
+  const x=n => mE + (n-1)*passo + (passo-largura)/2;
+  const media=comMov.length ? comMov.reduce((t,d)=>t+d.resultado,0)/comMov.length : 0;
+  const melhor=comMov.reduce((a,d)=>!a||d.resultado>a.resultado?d:a,null);
+  const pior=comMov.reduce((a,d)=>!a||d.resultado<a.resultado?d:a,null);
+  const ultimo=atual[atual.length-1];
+  const marcas=[1,8,15,22,diasNoMes].filter((n,i,a)=>a.indexOf(n)===i && n<=diasNoMes);
+  const fds=dia=>[0,6].includes(new Date(dia+'T12:00:00').getDay());
+  const barra=d=>{
+    const yv=y(d.resultado), neg=d.resultado<0;
+    const h=Math.max(2,Math.abs(yv-y0)), r=Math.min(5,largura/2,h);
+    const x0=x(d.n), x1=x0+largura;
+    const caminho = neg
+      ? `M${x0.toFixed(1)},${y0.toFixed(1)} H${x1.toFixed(1)} V${(y0+h-r).toFixed(1)} Q${x1.toFixed(1)},${(y0+h).toFixed(1)} ${(x1-r).toFixed(1)},${(y0+h).toFixed(1)} H${(x0+r).toFixed(1)} Q${x0.toFixed(1)},${(y0+h).toFixed(1)} ${x0.toFixed(1)},${(y0+h-r).toFixed(1)} Z`
+      : `M${x0.toFixed(1)},${y0.toFixed(1)} V${(y0-h+r).toFixed(1)} Q${x0.toFixed(1)},${(y0-h).toFixed(1)} ${(x0+r).toFixed(1)},${(y0-h).toFixed(1)} H${(x1-r).toFixed(1)} Q${x1.toFixed(1)},${(y0-h).toFixed(1)} ${x1.toFixed(1)},${(y0-h+r).toFixed(1)} V${y0.toFixed(1)} Z`;
+    const destaque=d===melhor ? ' melhor' : d===pior && comMov.length>1 ? ' pior' : '';
+    const hoje_=d===ultimo && d.dia===hoje() ? ' hoje' : '';
+    const cx=x0+largura/2;
+    const ty=neg ? y0+h+14 : y0-h-7;
+    const rotulo=`<text x="${Math.min(W-mD-30,Math.max(mE+30,cx)).toFixed(1)}" y="${Math.max(12,ty).toFixed(1)}" text-anchor="middle" class="fin-ev-valor${destaque?' fixo':''}${neg?' neg':''}">${fmt(d.resultado)}</text>`;
+    return `<g class="fin-ev-col${destaque}${hoje_}${d.movimento?'':' vazia'}">
+      <rect x="${(mE+(d.n-1)*passo).toFixed(1)}" y="${mT-10}" width="${passo.toFixed(1)}" height="${H-mT-mB+10}" class="fin-ev-faixa"/>
+      ${d.movimento ? `<path d="${caminho}" class="fin-ev-barra ${neg?'neg':'pos'}"/>${rotulo}` : ''}
+      <title>Dia ${d.n}: ${fmt(d.resultado)}</title>
+    </g>`;
+  };
+  return `<svg viewBox="0 0 ${W} ${H}" class="fin-ev-svg fin-ev-barras" role="img" aria-label="Resultado de cada dia">
+    <defs>
+      <linearGradient id="fin-ev-grad-pos" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--entrada)"/><stop offset="1" stop-color="var(--entrada)" stop-opacity=".55"/></linearGradient>
+      <linearGradient id="fin-ev-grad-neg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--saida)"/><stop offset="1" stop-color="var(--saida)" stop-opacity=".55"/></linearGradient>
+    </defs>
+    ${atual.filter(d=>fds(d.dia)).map(d=>`<rect x="${(mE+(d.n-1)*passo).toFixed(1)}" y="${mT-10}" width="${passo.toFixed(1)}" height="${H-mT-mB+10}" class="fin-ev-fds-faixa"/>`).join('')}
+    <line x1="${mE}" y1="${y0.toFixed(1)}" x2="${W-mD}" y2="${y0.toFixed(1)}" class="fin-ev-zero-linha"/>
+    <text x="${mE-8}" y="${(y(max)+4).toFixed(1)}" text-anchor="end" class="fin-ev-texto">${fmt(max)}</text>
+    ${min<0 ? `<text x="${mE-8}" y="${(y(min)+4).toFixed(1)}" text-anchor="end" class="fin-ev-texto">${fmt(min)}</text>` : `<text x="${mE-8}" y="${(y0+4).toFixed(1)}" text-anchor="end" class="fin-ev-texto">R$ 0,00</text>`}
+    ${atual.map(barra).join('')}
+    ${comMov.length>1 ? `<line x1="${mE}" y1="${y(media).toFixed(1)}" x2="${W-mD}" y2="${y(media).toFixed(1)}" class="fin-ev-media"/>
+    <text x="${W-mD}" y="${(y(media)-5).toFixed(1)}" text-anchor="end" class="fin-ev-media-texto">média ${fmt(media)}</text>` : ''}
+    ${marcas.map(n=>`<text x="${(x(n)+largura/2).toFixed(1)}" y="${H-9}" text-anchor="middle" class="fin-ev-texto">${n}</text>`).join('')}
+  </svg>`;
+}
+
+function mudarMesEvolucao(delta){
+  const input=document.getElementById('fin-ev-mes');
+  const mesHoje=hoje().slice(0,7);
+  const base=/^\d{4}-\d{2}$/.test(input.value) ? input.value : mesHoje;
+  const novo = delta===0 ? mesHoje : deslocarMesFin(base,delta);
+  if(novo>mesHoje) return;
+  input.value=novo;
+  desenharEvolucaoFinancas();
+}
+
+function desenharEvolucaoFinancas(){
+  const input=document.getElementById('fin-ev-mes');
+  if(!input) return;
+  const mesHoje=hoje().slice(0,7);
+  input.max=mesHoje;
+  if(/^\d{4}-\d{2}$/.test(input.value)) AppEstado.ui.mesEvolucao=input.value>mesHoje ? mesHoje : input.value;
+  const mes=AppEstado.ui.mesEvolucao || mesHoje;
+  input.value=mes;
+  document.getElementById('fin-ev-proximo').disabled = mes>=mesHoje;
+
+  const unidade=unidadesMulti();
+  const n=diasVisiveisDoMes(mes);
+  const continuo=document.getElementById('fin-ev-modo').value==='continuo';
+  const inicial=continuo ? saldoAnteriorAoMes(unidade,mes) : 0;
+  const dias=serieDiariaDoMes(unidade,mes,n,inicial);
+  const mesAnterior=deslocarMesFin(mes,-1);
+  const anterior=serieDiariaDoMes(unidade,mesAnterior,diasNoMesFin(mesAnterior));
+  const anteriorMesmoPonto=anterior.slice(0,Math.min(n,anterior.length));
+
+  if(AppEstado.ui.abaFinancas==='evolucao')
+    document.getElementById('fin-contexto').textContent=`${rotuloUnidades(unidade)} · ${nomeDoMesFin(mes)}`;
+
+  document.getElementById('fin-t-ev-acum').textContent = continuo ? 'Saldo acumulado desde o início' : 'Resultado acumulado no mês';
+  document.getElementById('fin-ev-explica').textContent = continuo
+    ? 'Soma tudo que já aconteceu, sem zerar a cada mês: começa no saldo com que o mês abriu e sobe ou desce a cada dia.'
+    : 'Cada ponto soma o resultado do dia 1 até aquele dia. O último ponto é o resultado do mês. Começa em zero todo mês.';
+  const soma=campo=>dias.reduce((t,d)=>t+d[campo],0);
+  const total={e:soma('e'), s:soma('s'), f:soma('f'), resultado:soma('resultado')};
+  const totalAnterior=anteriorMesmoPonto.reduce((t,d)=>t+d.resultado,0);
+  const parcial=mes===mesHoje;
+
+  document.getElementById('fin-ev-rotulo').textContent=parcial ? `Resultado de ${nomeDoMesFin(mes)} até hoje` : `Resultado de ${nomeDoMesFin(mes)}`;
+  const resultado=document.getElementById('fin-ev-resultado');
+  resultado.textContent=fmt(total.resultado);
+  resultado.classList.toggle('negativo',total.resultado<0);
+  document.getElementById('fin-ev-variacao').innerHTML = variacaoKpi(total.resultado,totalAnterior,true) +
+    (totalAnterior!==0 ? `<span class="fin-apoio">contra ${parcial?'os mesmos '+anteriorMesmoPonto.length+' dias de ':''}${nomeDoMesFin(mesAnterior)}</span>` : '');
+  document.getElementById('fin-ev-razao').innerHTML =
+    linhaRazaoFinanceira('Entradas', total.e, {classe:'verde'}) +
+    linhaRazaoFinanceira('Saídas do caixa', total.s, {sinal:'−', classe:'vermelho'}) +
+    linhaRazaoFinanceira('Despesas pagas fora do caixa', total.f, {sinal:'−', classe:'vermelho'}) +
+    linhaRazaoFinanceira('Resultado', total.resultado, {forte:true, classe:total.resultado<0?'vermelho':''}) +
+    linhaRazaoFinanceira('Média por dia', n ? total.resultado/n : 0);
+
+  const comMovimento=dias.filter(d=>d.movimento);
+  const diasNoMes=diasNoMesFin(mes);
+  const graficoAcum=document.getElementById('fin-ev-grafico-acum');
+  const graficoDia=document.getElementById('fin-ev-grafico-dia');
+  if(!comMovimento.length){
+    graficoAcum.innerHTML=graficoDia.innerHTML='<div class="vazio">Nada lançado neste mês.</div>';
+    document.getElementById('fin-ev-legenda').innerHTML='';
+    document.getElementById('fin-ev-destaques').textContent='';
+  } else {
+    const anteriorComDados=!continuo && anterior.some(d=>d.movimento);
+    graficoAcum.innerHTML=graficoAcumuladoEvolucao(dias,anteriorComDados?anterior:[],diasNoMes,!continuo);
+    graficoDia.innerHTML=graficoBarrasEvolucao(dias,diasNoMes);
+    document.getElementById('fin-ev-legenda').innerHTML = continuo
+      ? `<span class="fin-ev-chave">Começou o mês com ${fmt(inicial)}</span>`
+      : `<span class="fin-ev-chave"><i class="atual"></i>${nomeDoMesFin(mes)}</span>${anteriorComDados?`<span class="fin-ev-chave"><i class="anterior"></i>${nomeDoMesFin(mesAnterior)}</span>`:''}`;
+    const melhor=comMovimento.reduce((a,d)=>d.resultado>a.resultado?d:a);
+    const pior=comMovimento.reduce((a,d)=>d.resultado<a.resultado?d:a);
+    document.getElementById('fin-ev-destaques').textContent=
+      `Melhor: dia ${melhor.n} (${fmt(melhor.resultado)}) · Pior: dia ${pior.n} (${fmt(pior.resultado)})`;
+  }
+
+  const diaSemana=dia=>new Date(dia+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','');
+  const cor=v=>v<0?' vermelho':'';
+  const maiorResultado=Math.max(1,...dias.map(d=>Math.abs(d.resultado)));
+  const fimDeSemana=dia=>[0,6].includes(new Date(dia+'T12:00:00').getDay());
+  document.getElementById('fin-ev-tabela').innerHTML=dias.map(d=>{
+    const largura=Math.round(Math.abs(d.resultado)/maiorResultado*100);
+    return `
+    <tr class="${d.movimento?'':'fin-ev-sem-movimento'}${fimDeSemana(d.dia)?' fin-ev-fds':''}">
+      <td class="fin-ev-dia"><b>${dataBr(d.dia).slice(0,5)}</b><small class="fin-ev-semana">${diaSemana(d.dia)}</small></td>
+      <td class="n num fin-ev-ent">${d.e?fmt(d.e):'<span class="fin-ev-nada">—</span>'}</td>
+      <td class="n num fin-ev-sai">${d.s?fmt(d.s):'<span class="fin-ev-nada">—</span>'}</td>
+      <td class="n num fin-ev-fora">${d.f?fmt(d.f):'<span class="fin-ev-nada">—</span>'}</td>
+      <td class="n num fin-ev-res${cor(d.resultado)}">${d.movimento?`<span class="fin-ev-fundo ${d.resultado<0?'neg':'pos'}" style="width:${largura}%"></span><b>${fmt(d.resultado)}</b>`:'—'}</td>
+      <td class="n num fin-ev-acum${cor(d.acum)}">${fmt(d.acum)}</td>
+    </tr>`;}).join('') || '<tr><td colspan="6" class="vazio">Nada para mostrar neste mês.</td></tr>';
+  document.getElementById('fin-ev-total').innerHTML=dias.length ? `
+    <tr><th>Total</th><th class="n num">${fmt(total.e)}</th><th class="n num">${fmt(total.s)}</th><th class="n num">${fmt(total.f)}</th>
+    <th class="n num${cor(total.resultado)}">${fmt(total.resultado)}</th><th class="n num${cor(dias[dias.length-1].acum)}">${fmt(dias[dias.length-1].acum)}</th></tr>` : '';
+}
+
 /* ---------- Abas internas e lista completa ---------- */
-const ABAS_FINANCAS=['resumo','pagar','movimentos','compras','turno'];
+const ABAS_FINANCAS=['resumo','evolucao','pagar','movimentos','compras','turno'];
 
 function abaFinancasDaRota(){
   const consulta=new URLSearchParams(location.hash.split('?')[1]||'');
