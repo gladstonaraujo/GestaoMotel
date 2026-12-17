@@ -13,6 +13,8 @@ quando a opção "Registrar a publicação no CHANGELOG" está marcada).
 
 ## [Não publicado]
 
+## 2026-12-17
+
 ### Alterado
 - **Checklist de vistoria:** o editor de perguntas saiu da tela de Vistoria de suítes e virou uma tela própria no grupo **Sistema** (só o diretor). Editar uma pergunta não apaga mais as marcações de uma vistoria em andamento: o checklist passa a usar a lista nova na próxima vez que a Vistoria é aberta. As perguntas passaram a ser **salvas no banco** (antes ficavam só no navegador e voltavam ao padrão ao recarregar a página); "Excluir" agora desativa a pergunta, e o histórico de vistorias continua mostrando o texto dela. O editor ganhou **abas por categoria** (Garagem, Banheiro, Suíte, Consumo) e uma aba **Vistoria rápida** com as perguntas do início de plantão; dentro de cada categoria dá para **reordenar arrastando** pela alça (mouse ou toque; no teclado, setas com a alça em foco), e a vistoria de suítes segue essa ordem.
 - **Formulário de vistoria de suítes:** ficou mais curto de preencher. Tudo começa como OK e o inspetor só toca em **Problema** nos itens com defeito (antes eram dois botões por pergunta). Cada área (Garagem, Banheiro, Suíte, Consumo) tem o botão **Confirmar área**, que fecha a área e abre a próxima; o topo mostra "N de 4 áreas confirmadas" e quantos problemas foram marcados, e o **Salvar** só libera com todas as áreas confirmadas (a vistoria rápida tem uma área só). O que está sendo preenchido vira **rascunho guardado no aparelho**, por unidade e por 24 horas: ao recarregar a página ou trocar de unidade e voltar, a vistoria continua de onde parou (as fotos não entram no rascunho). Mudar as perguntas no Sistema durante uma vistoria não perde mais as marcações.
