@@ -153,13 +153,16 @@
   </div>
 
   <div class="painel u-mb-16">
-    <h3>Seus lançamentos dos últimos 7 dias</h3>
-    <table class="dados">
-      <thead><tr>
-        <th>Data</th><th>Turno</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th>
-      </tr></thead>
-      <tbody id="tab-meus"></tbody>
-    </table>
+    <h3 id="titulo-meus">Seus lançamentos dos últimos 7 dias</h3>
+    <p class="secao-sub" id="sub-meus"></p>
+    <div class="lista-rolavel tabela-fixa-cab">
+      <table class="dados">
+        <thead><tr id="cab-meus">
+          <th>Data</th><th>Turno</th><th>Categoria</th><th>Descrição</th><th class="n">Valor</th>
+        </tr></thead>
+        <tbody id="tab-meus"></tbody>
+      </table>
+    </div>
   </div>
 
   <div class="painel oculto" id="painel-notas-rateadas">

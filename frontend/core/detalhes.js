@@ -57,16 +57,59 @@ function abrirDetalhe(tipo, id){
   const lista = document.getElementById('detalhe-campos');
   lista.textContent = '';
   for(const campo of (dados.campos||[])){
-    if(campo.v===undefined || campo.v===null || campo.v==='' || UUID_DETALHE.test(String(campo.v))) continue; // ids internos não dizem nada ao usuário
+    const estruturado = Array.isArray(campo.chips) || Array.isArray(campo.itens);
+    if(!estruturado && (campo.v===undefined || campo.v===null || campo.v==='' || UUID_DETALHE.test(String(campo.v)))) continue; // ids internos não dizem nada ao usuário
     const grupo = document.createElement('div');
-    if(campo.largo) grupo.className = 'largo';
+    if(campo.largo || estruturado) grupo.className = 'largo';
     const rotulo = document.createElement('dt');
     rotulo.textContent = campo.r;
+    if(campo.resumo){
+      const resumo = document.createElement('span');
+      resumo.className = 'detalhe-resumo';
+      resumo.textContent = campo.resumo;
+      rotulo.appendChild(resumo);
+    }
     const valor = document.createElement('dd');
-    valor.textContent = campo.v;
-    if(campo.tom) valor.className = 'pilula ' + campo.tom;
+    if(Array.isArray(campo.chips)){
+      // lista curta de nomes: etiquetas que quebram de linha, em vez de um texto separado por vírgulas
+      valor.className = 'detalhe-lista detalhe-chips';
+      if(campo.chips.length) campo.chips.forEach(t=>{ const c=document.createElement('span'); c.className='detalhe-chip'; c.textContent=t; valor.appendChild(c); });
+      else { const c=document.createElement('span'); c.className='detalhe-vazio'; c.textContent=campo.vazio||'Nenhum'; valor.appendChild(c); }
+    }else if(Array.isArray(campo.itens)){
+      // tudo o que existe, com o que está liberado marcado e o resto apagado
+      valor.className = 'detalhe-lista';
+      const ul = document.createElement('ul');
+      ul.className = 'detalhe-itens';
+      campo.itens.forEach(i=>{
+        const li=document.createElement('li');
+        li.className='detalhe-item'+(i.on?' on':'');
+        const marca=document.createElement('span');
+        marca.className='detalhe-marca'; marca.setAttribute('aria-hidden','true');
+        marca.textContent=i.on?'✓':'–';
+        const texto=document.createElement('span');
+        texto.textContent=i.t;
+        const estado=document.createElement('span');
+        estado.className='detalhe-sr'; estado.textContent=i.on?' (liberado)':' (não liberado)';
+        li.append(marca,texto,estado);
+        ul.appendChild(li);
+      });
+      valor.appendChild(ul);
+    }else{
+      valor.textContent = campo.v;
+      if(campo.tom) valor.className = 'pilula ' + campo.tom;
+    }
     grupo.append(rotulo, valor);
     lista.appendChild(grupo);
+  }
+
+  // ação principal opcional (ex.: "Editar usuário"); a ação é declarativa e passa pela mesma lista permitida
+  const acao = document.getElementById('detalhe-acao');
+  acao.classList.toggle('oculto', !dados.acao);
+  if(dados.acao){
+    acao.textContent = dados.acaoRotulo || 'Abrir';
+    acao.setAttribute('data-click', dados.acao);
+  }else{
+    acao.removeAttribute('data-click');
   }
 
   const foto = document.getElementById('detalhe-foto');

@@ -683,6 +683,8 @@ table.dados td.n,table.dados th.n{text-align:right;font-variant-numeric:tabular-
 .selo-alerta.retirada{background:var(--noite);color:#fff}
 /* lista longa de alertas: rola dentro do painel em vez de alongar a tela */
 .lista-rolavel{max-height:360px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+/* tabela dentro de .lista-rolavel: cabeçalho fica visível enquanto rola */
+.tabela-fixa-cab table.dados th{position:sticky;top:0;z-index:1;background:var(--card)}
 .alerta-corpo{flex:1;min-width:0}
 .alerta-titulo{font-size:13.5px;font-weight:600}
 .alerta-motivo{font-size:12.5px;color:var(--slate);margin-top:1px}
@@ -741,6 +743,17 @@ tr.linha-detalhe,.func-linha.linha-detalhe{cursor:pointer}
 .detalhe-campos dd.pilula.verde{background:var(--entrada-fraca);color:var(--entrada)}
 .detalhe-campos dd.pilula.vermelho{background:var(--saida-fraca);color:var(--saida)}
 .detalhe-campos .largo dd.pilula{display:block;font-weight:600}
+.detalhe-campos dt .detalhe-resumo{margin-left:8px;color:var(--acento);font-weight:650;font-variant-numeric:tabular-nums}
+.detalhe-campos .largo dd.detalhe-lista{background:none;padding:0;white-space:normal}
+.detalhe-chips{display:flex;flex-wrap:wrap;gap:6px}
+.detalhe-chip{padding:3px 10px;border-radius:99px;background:var(--bg-pill);color:var(--slate-2);font-size:12.5px;font-weight:600}
+.detalhe-vazio{font-size:13.5px;font-weight:400;color:var(--slate)}
+.detalhe-itens{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.detalhe-item{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:500;color:var(--slate)}
+.detalhe-item.on{color:var(--ink)}
+.detalhe-marca{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--bg-pill);color:var(--slate);font-size:12px;font-weight:700}
+.detalhe-item.on .detalhe-marca{background:var(--entrada-fraca);color:var(--entrada)}
+.detalhe-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .dialogo-detalhe .modal-acoes{margin-top:22px}
 .detalhe-foto{margin-top:18px}
 .detalhe-foto-rotulo{font-size:12px!important;font-weight:500;color:var(--slate)!important;margin:0 0 6px!important}

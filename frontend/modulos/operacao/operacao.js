@@ -174,6 +174,7 @@ function atualizarProgressoVistoria(){
     }).join('')+'</div>' : '';
     progresso.innerHTML = chips + `<div class="vistoria-trilho"><div class="vistoria-preenche" style="width:${pct}%"></div></div>`;
   }
+  atualizarBloqueioVistoria();
   const salvar=document.getElementById('btn-salvar-vistoria');
   const dica=document.getElementById('aviso-confirmar-vistoria');
   if(salvar) salvar.classList.toggle('pronto', pendentes.length===0);
@@ -199,7 +200,19 @@ function chaveRascunhoVistoria(){
   return `vistoria-rascunho:${usuario?usuario.id:''}:${AppEstado.ui.vistoriaUnidade||unidadeAtual()}`;
 }
 
+// o checklist só libera depois de informar a suíte: a vistoria é sempre "de uma suíte"
+function atualizarBloqueioVistoria(){
+  const cont=document.getElementById('checklist-vistoria');
+  const campo=document.getElementById('fv-suite');
+  if(!cont || !campo) return;
+  const bloqueado=!campo.value.trim();
+  cont.inert=bloqueado;
+  cont.classList.toggle('bloqueado', bloqueado);
+  document.getElementById('aviso-suite-vistoria')?.classList.toggle('oculto', !bloqueado);
+}
+
 function agendarRascunhoVistoria(){
+  atualizarBloqueioVistoria();
   // qualquer ajuste do inspetor apaga um aviso de erro que já foi atendido (o de sucesso fica)
   const aviso=document.getElementById('msg-vistoria');
   if(aviso && aviso.style.color==='var(--saida)') aviso.textContent='';

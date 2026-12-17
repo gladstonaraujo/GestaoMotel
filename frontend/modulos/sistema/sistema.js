@@ -33,14 +33,76 @@ function usarAbasPadrao(){
   montarCheckboxesAbas(abasPadraoPorPapel(papel));
 }
 
+const PAPEIS_USUARIO=[
+  {id:'funcionario', nome:'Funcionário',        desc:'Lança, não exclui'},
+  {id:'inspetor',    nome:'Vistoria de suítes', desc:'Só a aba de vistoria'},
+  {id:'gerente',     nome:'Gerente',            desc:'Lança e exclui nas unidades dele'},
+  {id:'admin',       nome:'Administrador geral',desc:'Vê todas as unidades'}
+];
+
+// o <select> escondido guarda o valor; os cartões só o mostram e o mudam
 function mudarPapelForm(){
   const papel=document.getElementById('fu-papel').value;
-  const bloco=document.getElementById('bloco-unidades-form');
-  if(papel==='admin'){
-    bloco.classList.add('oculto');
-  }else{
-    bloco.classList.remove('oculto');
-  }
+  document.getElementById('bloco-unidades-form').classList.toggle('oculto', papel==='admin');
+  document.getElementById('fu-papeis').innerHTML = PAPEIS_USUARIO.map(p=>
+    `<button type="button" class="fu-papel-opcao" aria-pressed="${p.id===papel}" data-click="escolherPapelUsuario('${escArg(p.id)}')">
+       <strong>${esc(p.nome)}</strong><small>${esc(p.desc)}</small>
+     </button>`).join('');
+  atualizarContagensUsuarioForm();
+}
+
+// o botão "Editar usuário" do dialog de visualização: fecha o dialog e abre o formulário
+function editarUsuarioDoDetalhe(login){
+  fecharDetalhe();
+  editarUsuario(login);
+}
+
+function escolherPapelUsuario(papel){
+  document.getElementById('fu-papel').value=papel;
+  mudarPapelForm();
+}
+
+function marcarTodosUsuarioForm(idGrupo, marcar){
+  document.querySelectorAll(`#${idGrupo} input[type=checkbox]`).forEach(c=>{ c.checked=marcar; });
+  atualizarContagensUsuarioForm();
+}
+
+// "3 de 19" ao lado de cada seção: dá pra conferir o formulário sem rolar
+function atualizarContagensUsuarioForm(){
+  const conta=(id,total)=>{
+    const n=document.querySelectorAll(`#${id} input:checked`).length;
+    return `${n} de ${total}`;
+  };
+  const poe=(id,txt)=>{ const el=document.getElementById(id); if(el) el.textContent=txt; };
+  poe('fu-conta-unidades', conta('fu-unidades', UNIDADES.length));
+  poe('fu-conta-abas', conta('fu-abas', TABS_DISPONIVEIS.length));
+  const setores=document.querySelectorAll('#fu-setores-comprovantes input:checked').length;
+  const perms=document.querySelectorAll('#fu-permissoes-financeiras input:checked').length;
+  const dash=document.getElementById('fu-ve-dashboards').checked;
+  const partes=[];
+  if(setores) partes.push(setores+(setores===1?' setor':' setores'));
+  if(perms) partes.push(perms+(perms===1?' permissão':' permissões'));
+  if(dash) partes.push('dashboards');
+  poe('fu-conta-avancado', partes.join(' · ') || 'nada marcado');
+}
+
+// duas visões na mesma tela: a lista ou o formulário, nunca as duas juntas
+function mostrarVisaoUsuarios(qual){
+  document.getElementById('usr-lista').classList.toggle('oculto', qual!=='lista');
+  document.getElementById('usr-form').classList.toggle('oculto', qual!=='form');
+  window.scrollTo({top:0, behavior:'instant'});
+}
+
+function novoUsuario(){
+  limparFormUsuario();
+  document.getElementById('msg-usuarios-lista').textContent='';
+  mostrarVisaoUsuarios('form');
+  document.getElementById('fu-nome').focus({preventScroll:true});
+}
+
+function cancelarFormUsuario(){
+  limparFormUsuario();
+  mostrarVisaoUsuarios('lista');
 }
 
 function limparFormUsuario(){
@@ -58,8 +120,9 @@ function limparFormUsuario(){
   document.getElementById('fu-ve-dashboards').checked=false;
   mudarPapelForm();
   document.getElementById('titulo-form-usuario').textContent='Adicionar usuário';
-  document.getElementById('btn-cancelar-usuario').classList.add('oculto');
+  document.getElementById('sub-form-usuario').textContent='Defina quem é a pessoa, o que ela pode abrir e em quais unidades.';
   document.getElementById('msg-usuario').textContent='';
+  document.querySelector('.fu-avancado')?.removeAttribute('open');
 }
 
 function editarUsuario(login){
@@ -78,10 +141,12 @@ function editarUsuario(login){
   montarCheckboxesPermissoesFinanceiras(permissoesFinanceirasDoUsuario(u));
   document.getElementById('fu-ve-dashboards').checked=podeVerDashboardsUsuario(u);
   mudarPapelForm();
-  document.getElementById('titulo-form-usuario').textContent='Editar usuário — '+u.nome;
-  document.getElementById('btn-cancelar-usuario').classList.remove('oculto');
+  document.getElementById('titulo-form-usuario').textContent='Editar '+u.nome;
+  document.getElementById('sub-form-usuario').textContent='Usuário: '+u.login+' · deixe a senha em branco para manter a atual.';
   document.getElementById('msg-usuario').textContent='';
-  document.getElementById('tela-usuarios').scrollIntoView({behavior:'smooth',block:'end'});
+  document.getElementById('msg-usuarios-lista').textContent='';
+  mostrarVisaoUsuarios('form');
+  document.getElementById('fu-nome').focus({preventScroll:true});
 }
 
 async function excluirUsuario(login){
@@ -308,7 +373,7 @@ function desenharGerenciarItensVistoria(){
     : 'A ordem abaixo é a ordem do formulário de vistoria. Arraste pela alça ⠿ para mudar a posição (no teclado, use as setas com a alça em foco).';
   document.getElementById('chk-cabecalho').innerHTML = naRapida
     ? '<tr><th>Categoria</th><th>Pergunta</th><th class="n">Ação</th></tr>'
-    : '<tr><th class="chk-ordem">Ordem</th><th>Pergunta</th><th class="n">Vistoria rápida</th><th class="n">Ação</th></tr>';
+    : '<tr><th class="chk-ordem">Ordem</th><th>Pergunta</th><th class="n chk-col-rapida">Vistoria rápida</th><th class="n">Ação</th></tr>';
 
   const colunas=naRapida?3:4;
   document.getElementById('tab-itens-vistoria').innerHTML = lista.length ? lista.map((it,i)=>{
@@ -318,10 +383,11 @@ function desenharGerenciarItensVistoria(){
       const cat=CATEGORIAS_VISTORIA.find(c=>c.id===it.categoria);
       return `<tr><td>${esc(cat?cat.nome:it.categoria)}</td><td>${esc(it.nome)}</td><td class="n">${acoes}</td></tr>`;
     }
+    const naVistoriaRapida=AppEstado.dados.itensVistoriaRapida.includes(it.id);
     return `<tr data-id="${esc(it.id)}">
       <td class="chk-ordem"><button type="button" class="chk-alca" data-id="${esc(it.id)}" aria-label="Arrastar para reordenar (ou use as setas do teclado)" title="Arraste para reordenar">⠿</button></td>
-      <td>${esc(it.nome)}</td>
-      <td class="n">${AppEstado.dados.itensVistoriaRapida.includes(it.id)?'Sim':'—'}</td>
+      <td>${esc(it.nome)}${naVistoriaRapida?'<small class="chk-rapida-selo">Vistoria rápida</small>':''}</td>
+      <td class="n chk-col-rapida">${naVistoriaRapida?'Sim':'—'}</td>
       <td class="n">${acoes}</td>
     </tr>`;
   }).join('') : `<tr><td colspan="${colunas}" class="vazio">Nenhuma pergunta nesta aba.</td></tr>`;
@@ -394,7 +460,7 @@ function desenharHistoricoExclusoes(){
   const cont=document.getElementById('tab-historico-exclusoes');
   if(!cont || usuario.papel!=='admin') return;
 
-  const lista=AppEstado.dados.historicoExclusoes.slice().sort((a,b)=> a.horaCompleta<b.horaCompleta?1:-1);
+  const lista=AppEstado.dados.historicoExclusoes;
   const desde=diaMenos(29);
   const noPeriodo=lista.filter(h=>h.quando>=desde);
   const porPessoa={};
@@ -402,33 +468,97 @@ function desenharHistoricoExclusoes(){
   const pessoaMaisAtiva=Object.entries(porPessoa).sort((a,b)=>b[1]-a[1])[0];
 
   document.getElementById('grade-stats-exclusoes').innerHTML = [
-    cartaoKpi({
-      rotulo:'Exclusões registradas (total)',
-      valor:String(lista.length),
-      destaque:true,
-      apoio:`${noPeriodo.length} ocorrência(s) nos últimos 30 dias`
-    }),
-    cartaoKpi({
-      rotulo:'Últimos 30 dias',
-      valor:String(noPeriodo.length),
-      classeValor:noPeriodo.length > 0 ? 'negativo' : 'positivo',
-      apoio:noPeriodo.length > 0 ? 'ações de exclusão recentes' : 'nenhuma exclusão recente'
-    }),
-    cartaoKpi({
-      rotulo:'Usuário com mais registros',
-      valor:pessoaMaisAtiva ? pessoaMaisAtiva[0] : '—',
-      apoio:pessoaMaisAtiva ? `${pessoaMaisAtiva[1]} exclusão(ões) no período recente` : 'sem registros recentes'
-    })
+    statTelaHTML(lista.length, 'exclusões registradas'),
+    statTelaHTML(noPeriodo.length, 'nos últimos 30 dias', noPeriodo.length ? 'ruim' : 'bom'),
+    pessoaMaisAtiva ? statTelaHTML(pessoaMaisAtiva[1], 'de '+esc(pessoaMaisAtiva[0])+' · quem mais apagou') : ''
   ].join('');
 
-  cont.innerHTML = lista.length ? lista.map(h=>`
+  prepararFiltrosExclusoes();
+  listarExclusoes();
+}
+
+// as listas de tipo, pessoa e unidade vêm do que existe no histórico; a escolha atual é mantida
+function prepararFiltrosExclusoes(){
+  const lista=AppEstado.dados.historicoExclusoes;
+  const unicos=campo=>[...new Set(lista.map(campo).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const opcoes=(id, todos, itens)=>{
+    const sel=document.getElementById(id);
+    const atual=sel.value;
+    sel.innerHTML=`<option value="">${esc(todos)}</option>` + itens.map(([valor,nome])=>`<option value="${esc(valor)}">${esc(nome)}</option>`).join('');
+    sel.value = itens.some(([valor])=>valor===atual) ? atual : '';
+  };
+  opcoes('he-tipo','Todos os tipos', unicos(h=>h.tipo).map(t=>[t,t]));
+  opcoes('he-quem','Todas as pessoas', unicos(h=>h.excluidoPor).map(p=>[p,p]));
+  const unidades=unicos(h=>h.unidade).map(id=>[id,nomeUnidade(id)]).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'));
+  opcoes('he-unidade','Todas as unidades', unidades);
+}
+
+function semAcExclusao(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
+
+function filtrosExclusoesAtivos(){
+  return !!(document.getElementById('he-busca').value.trim() || document.getElementById('he-periodo').value!=='todos'
+    || document.getElementById('he-tipo').value || document.getElementById('he-quem').value || document.getElementById('he-unidade').value);
+}
+
+function filtrarExclusoes(){
+  estadoTela('exclusoes').limite=25;
+  listarExclusoes();
+}
+
+// do dialog de uma exclusão: mostra só as dessa pessoa
+function filtrarExclusoesPorPessoa(nome){
+  fecharDetalhe();
+  limparFiltrosExclusoes();
+  const sel=document.getElementById('he-quem');
+  if(![...sel.options].some(o=>o.value===nome)) return;
+  sel.value=nome;
+  filtrarExclusoes();
+}
+
+function limparFiltrosExclusoes(){
+  document.getElementById('he-busca').value='';
+  document.getElementById('he-periodo').value='todos';
+  ['he-tipo','he-quem','he-unidade'].forEach(id=>{ document.getElementById(id).value=''; });
+  filtrarExclusoes();
+}
+
+function mostrarMaisExclusoes(){
+  estadoTela('exclusoes').limite+=25;
+  listarExclusoes();
+}
+
+function listarExclusoes(){
+  const todas=AppEstado.dados.historicoExclusoes.slice().sort((a,b)=> a.horaCompleta<b.horaCompleta?1:-1);
+  const termo=semAcExclusao(document.getElementById('he-busca').value).trim();
+  const dias=document.getElementById('he-periodo').value;
+  const tipo=document.getElementById('he-tipo').value;
+  const quem=document.getElementById('he-quem').value;
+  const unidade=document.getElementById('he-unidade').value;
+  const desde = dias==='todos' ? null : diaMenos(Number(dias)-1);
+
+  const filtradas=todas.filter(h=>(!desde || h.quando>=desde) && (!tipo || h.tipo===tipo) && (!quem || h.excluidoPor===quem)
+    && (!unidade || h.unidade===unidade)
+    && (!termo || semAcExclusao(`${h.descricao} ${h.tipo} ${h.excluidoPor} ${h.unidade?nomeUnidade(h.unidade):''}`).includes(termo)));
+
+  const estado=estadoTela('exclusoes');
+  if(!estado.limite) estado.limite=25;
+  const visiveis=filtradas.slice(0,estado.limite);
+  const ativos=filtrosExclusoesAtivos();
+
+  document.getElementById('he-limpar').classList.toggle('oculto', !ativos);
+  document.getElementById('he-contagem').textContent = todas.length
+    ? (ativos ? `${filtradas.length} de ${todas.length} exclusões` : `${todas.length} exclusões`) : '';
+  document.getElementById('he-mais').classList.toggle('oculto', filtradas.length<=estado.limite);
+
+  document.getElementById('tab-historico-exclusoes').innerHTML = visiveis.length ? visiveis.map(h=>`
     <tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('exclusao', '${escArg(h.id)}')">
       <td>${dataBr(h.quando)}</td>
       <td>${esc(h.excluidoPor)}</td>
       <td>${esc(h.tipo)}</td>
       <td>${esc(h.descricao)}</td>
       <td>${esc(h.unidade?nomeUnidade(h.unidade):'—')}</td>
-    </tr>`).join('') : '<tr><td colspan="5" class="vazio">Nenhuma exclusão registrada ainda.</td></tr>';
+    </tr>`).join('')
+    : `<tr><td colspan="5" class="vazio">${todas.length ? 'Nenhuma exclusão com esses filtros.' : 'Nenhuma exclusão registrada ainda.'}</td></tr>`;
 }
 
 async function salvarUsuario(){
@@ -492,48 +622,79 @@ async function salvarUsuario(){
     if(atualizado) usuario=atualizado;
   }
 
-  msg.style.color='var(--entrada)';
-  msg.textContent=(idOriginal?'Usuário atualizado: ':'Usuário criado: ')+nome+'.';
   limparFormUsuario();
+  AppEstado.ui.usuarioNovo=login;
+  document.getElementById('usr-busca').value='';
+  estadoTela('usuarios').papel='todos';
+  mostrarVisaoUsuarios('lista');
+  const aviso=document.getElementById('msg-usuarios-lista');
+  aviso.textContent=(idOriginal?'Usuário atualizado: ':'Usuário criado: ')+nome+'.';
   desenharUsuarios();
   atualizarCabecalho();
+  document.querySelector('.usr-linha.novo')?.scrollIntoView({block:'nearest'});
+}
+
+const ICONES_USR={
+  editar:'<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
+  excluir:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
+};
+function botaoAcaoUsuario(acao, login, rotulo, icone, perigo){
+  return `<button type="button" class="usr-acao${perigo?' perigo':''}" data-click="${acao}('${escArg(login)}')" title="${rotulo}" aria-label="${rotulo}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONES_USR[icone]}</svg></button>`;
+}
+function iniciaisUsuario(nome){
+  const p=String(nome||'?').trim().split(/\s+/).filter(Boolean);
+  return ((p[0]||'?')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase();
+}
+function tomUsuario(nome){ let h=0; for(const c of String(nome)) h=(h*31+c.charCodeAt(0))%5; return h; }
+function semAcUsuario(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
+
+function filtrarUsuariosPapel(papel){
+  estadoTela('usuarios').papel=papel;
+  desenharUsuarios();
 }
 
 function desenharUsuarios(){
-  document.getElementById('tab-usuarios').innerHTML = AppEstado.dados.usuarios.map(u=>{
-    const unidadesTxt = u.unidades==='todas' ? 'Todas as unidades' : u.unidades.map(nomeUnidade).join(', ');
-    const voceTxt = u.login===usuario.login ? '<span class="voce-selo">(você)</span>' : '';
+  const todos=AppEstado.dados.usuarios;
+  const estado=estadoTela('usuarios');
+  const papelAtivo=estado.papel||'todos';
+  const termo=semAcUsuario(document.getElementById('usr-busca')?.value||'').trim();
+  const contagem=papel=>papel==='todos' ? todos.length : todos.filter(u=>u.papel===papel).length;
+
+  // filtro por nível: só aparecem os níveis que existem, cada um com a sua contagem
+  const niveis=[{id:'todos',nome:'Todos'}, ...PAPEIS_USUARIO.map(p=>({id:p.id,nome:p.nome})).filter(p=>contagem(p.id)>0)];
+  document.getElementById('usr-niveis').innerHTML = niveis.map(n=>
+    `<button type="button" class="tl-seg-btn" aria-selected="${n.id===papelAtivo}" data-click="filtrarUsuariosPapel('${escArg(n.id)}')">${esc(n.nome)} <span class="usr-n">${contagem(n.id)}</span></button>`
+  ).join('');
+
+  const lista=todos.filter(u=>(papelAtivo==='todos'||u.papel===papelAtivo)
+    && (!termo || semAcUsuario(u.nome).includes(termo) || semAcUsuario(u.login).includes(termo)));
+
+  document.getElementById('tab-usuarios').innerHTML = lista.length ? lista.map(u=>{
+    const unidadesTxt = u.unidades==='todas' ? 'Todas as unidades'
+      : u.unidades.length===1 ? nomeUnidade(u.unidades[0])
+      : u.unidades.length+' unidades';
+    const unidadesTitulo = u.unidades==='todas' ? '' : u.unidades.map(nomeUnidade).join(', ');
     const minhasAbas=abasDoUsuario(u);
-    const nomesAbas=minhasAbas.map(id=>{
-      const t=TABS_DISPONIVEIS.find(x=>x.id===id);
-      return t?t.nome:id;
-    });
-    const abasTxt = `<span title="${nomesAbas.join(', ')}">${minhasAbas.length} aba(s)</span>`;
-    const dashTxt = podeVerDashboardsUsuario(u)
-      ? '<span class="selo-status pago">Vê</span>'
-      : '<span class="selo-status atrasado">Não vê</span>';
-    const minhasPermissoesFin=permissoesFinanceirasDoUsuario(u);
-    const nomesPermissoesFin=minhasPermissoesFin.map(id=>{
-      const p=PERMISSOES_FINANCEIRAS.find(x=>x.id===id);
-      return p?p.nome:id;
-    });
-    const finTxt = minhasPermissoesFin.length
-      ? `<span class="selo-status pago" title="${nomesPermissoesFin.join(', ')}">${minhasPermissoesFin.length} permissão(ões)</span>`
-      : '<span class="selo-status atrasado">Nenhuma</span>';
-    return `<tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('usuario', '${escArg(u.login)}')">
-      <td>${esc(u.nome)}${voceTxt}</td>
-      <td>${esc(u.login)}</td>
-      <td><span class="selo-papel ${u.papel}">${rotuloPapel(u.papel)}</span></td>
-      <td>${unidadesTxt}</td>
-      <td>${abasTxt}</td>
-      <td class="n">${dashTxt}</td>
-      <td class="n">${finTxt}</td>
-      <td class="n">
-        <button class="btn-mini" data-click="editarUsuario('${escArg(u.login)}')">Editar</button>
-        ${u.login!==usuario.login?` <button class="btn-mini" data-click="excluirUsuario('${escArg(u.login)}')">Excluir</button>`:''}
-      </td>
-    </tr>`;
-  }).join('');
+    const nomesAbas=minhasAbas.map(id=>(TABS_DISPONIVEIS.find(x=>x.id===id)||{}).nome||id).join(', ');
+    const perms=permissoesFinanceirasDoUsuario(u);
+    const pilulas=[`<span class="usr-pilula" title="${esc(nomesAbas)}">${minhasAbas.length} ${minhasAbas.length===1?'aba':'abas'}</span>`];
+    if(podeVerDashboardsUsuario(u)) pilulas.push('<span class="usr-pilula ok">Dashboards</span>');
+    if(perms.length) pilulas.push(`<span class="usr-pilula ok" title="${esc(perms.map(id=>(PERMISSOES_FINANCEIRAS.find(p=>p.id===id)||{}).nome||id).join(', '))}">${perms.length} perm. financeira${perms.length>1?'s':''}</span>`);
+    const eu=u.login===usuario.login;
+    const tom=tomUsuario(u.nome);
+    const botoesAcao=botaoAcaoUsuario('editarUsuario',u.login,'Editar','editar') + (eu?'':botaoAcaoUsuario('excluirUsuario',u.login,'Excluir','excluir',true));
+    const classeNova=u.login===AppEstado.ui.usuarioNovo ? ' novo' : '';
+    return `<div class="usr-linha linha-detalhe${classeNova}" tabindex="0" data-click="abrirDetalhe('usuario', '${escArg(u.login)}')">
+      <span class="usr-avatar tom-${tom}" aria-hidden="true">${esc(iniciaisUsuario(u.nome))}</span>
+      <span class="usr-id"><strong>${esc(u.nome)}${eu?'<span class="voce-selo">(você)</span>':''}</strong><small>${esc(u.login)}</small></span>
+      <span class="usr-papel"><span class="selo-papel ${u.papel}">${rotuloPapel(u.papel)}</span></span>
+      <span class="usr-unid" ${unidadesTitulo?`title="${esc(unidadesTitulo)}"`:''}>${esc(unidadesTxt)}</span>
+      <span class="usr-meta">${pilulas.join('')}</span>
+      <span class="usr-acoes">${botoesAcao}</span>
+    </div>`;
+  }).join('')
+  : `<div class="usr-vazio"><strong>${termo?'Ninguém encontrado':'Nenhum usuário neste nível'}</strong><span>${termo?'Confira a grafia ou limpe a busca.':'Escolha outro nível acima.'}</span></div>`;
+  AppEstado.ui.usuarioNovo=null;
 }
 
 /* =========== PRIMEIROS PASSOS (só admin) =========== */
@@ -607,16 +768,22 @@ registrarDetalhe('usuario', login=>{
   const u=AppEstado.dados.usuarios.find(x=>x.login===login);
   if(!u) return null;
   const abas=abasDoUsuario(u).map(id=>(TABS_DISPONIVEIS.find(t=>t.id===id)||{}).nome||id);
-  const perms=permissoesFinanceirasDoUsuario(u).map(id=>(PERMISSOES_FINANCEIRAS.find(p=>p.id===id)||{}).nome||id);
+  const liberadas=permissoesFinanceirasDoUsuario(u);
+  const setores=setoresComprovantesDoUsuario(u).map(id=>(SETORES_COMPROVANTES.find(x=>x.id===id)||{}).nome||id);
+  const todasAbas=abas.length===TABS_DISPONIVEIS.length;
+  const unidadesChips = u.unidades==='todas' ? ['Todas as unidades'] : u.unidades.map(nomeUnidade);
+  const loginArg = escArg(u.login);
   return {
     tipo:'Usuário', titulo:u.nome, avatar:u.nome,
+    acao:`editarUsuarioDoDetalhe('${loginArg}')`, acaoRotulo:'Editar usuário',
     campos:[
       {r:'Usuário', v:u.login},
       {r:'Nível', v:rotuloPapel(u.papel)},
-      {r:'Unidades', v:u.unidades==='todas' ? 'Todas as unidades' : u.unidades.map(nomeUnidade).join(', '), largo:true},
+      {r:'Unidades', chips:unidadesChips, resumo:u.unidades==='todas'||unidadesChips.length<2?'':String(unidadesChips.length)},
+      {r:'Abas liberadas', chips:todasAbas?['Todas as abas']:abas, resumo:`${abas.length} de ${TABS_DISPONIVEIS.length}`, vazio:'Nenhuma aba liberada'},
+      {r:'Permissões financeiras', itens:PERMISSOES_FINANCEIRAS.map(p=>({t:p.nome, on:liberadas.includes(p.id)})), resumo:`${liberadas.length} de ${PERMISSOES_FINANCEIRAS.length}`},
       {r:'Dashboards', v:podeVerDashboardsUsuario(u)?'Vê':'Não vê', tom:podeVerDashboardsUsuario(u)?'verde':'vermelho'},
-      {r:'Abas liberadas', v:abas.join(', ')||'Nenhuma', largo:true},
-      {r:'Permissões financeiras', v:perms.join(', ')||'Nenhuma', largo:true}
+      {r:'Setores de comprovantes', chips:setores, vazio:'Nenhum setor'}
     ]
   };
 });
@@ -624,13 +791,19 @@ registrarDetalhe('usuario', login=>{
 registrarDetalhe('exclusao', id=>{
   const h=AppEstado.dados.historicoExclusoes.find(x=>x.id===id);
   if(!h) return null;
+  const dias=diasEntre(h.quando, hoje());
+  const relativo = dias<=0 ? 'hoje' : dias===1 ? 'ontem' : `há ${dias} dias`;
+  const outras=AppEstado.dados.historicoExclusoes.filter(x=>x.excluidoPor===h.excluidoPor && x.id!==h.id).length;
+  const quemArg=escArg(h.excluidoPor);
   return {
-    tipo:'Exclusão registrada', titulo:h.tipo,
+    // o título é o que foi apagado; o tipo vai no alto, como contexto
+    tipo:`Exclusão registrada · ${h.tipo}`, titulo:h.descricao,
     campos:[
-      {r:'O que era', v:h.descricao, largo:true},
-      {r:'Unidade', v:h.unidade?nomeUnidade(h.unidade):'—'},
       {r:'Quem excluiu', v:h.excluidoPor},
-      {r:'Quando', v:dataHoraBr(h.horaCompleta||h.quando)}
-    ]
+      {r:'Quando', v:`${dataHoraBr(h.horaCompleta||h.quando)} · ${relativo}`},
+      {r:'Unidade', v:h.unidade?nomeUnidade(h.unidade):'Sem unidade'},
+      {r:'Outras desta pessoa', v:outras ? `${outras} no histórico` : 'Nenhuma'}
+    ],
+    ...(outras ? {acao:`filtrarExclusoesPorPessoa('${quemArg}')`, acaoRotulo:`Ver as ${outras+1} de ${h.excluidoPor}`} : {})
   };
 });

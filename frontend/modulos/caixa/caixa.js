@@ -390,17 +390,29 @@ function desenharLancar(){
   // enxergam isso (a API também limita); para gerente e diretor é só o recorte desta lista.
   // A API devolve do mais novo para o mais antigo (por unidade); ordena de novo porque a lista junta várias unidades.
   const inicioJanela=deslocarData(dataDoPlantao(), -(DIAS_CONSULTA_FUNCIONARIO-1));
-  const meus=AppEstado.dados.lancamentos.filter(l=>l.por===usuario.nome && l.data>=inicioJanela)
+  // Gerente vê tudo da(s) sua(s) unidade(s) e o diretor, de todas (a API já entrega só o que cada um pode ver);
+  // funcionário continua vendo só o que ele mesmo lançou.
+  const veTodos = usuario.papel==='admin' || usuario.papel==='gerente';
+  const varias = veTodos && unidadesDoUsuario().length>1;
+  const meus=AppEstado.dados.lancamentos.filter(l=>(veTodos || l.por===usuario.nome) && l.data>=inicioJanela)
     .sort((x,y)=>String(y.criadoEm||y.data).localeCompare(String(x.criadoEm||x.data)));
+  document.getElementById('titulo-meus').textContent = veTodos ? 'Lançamentos dos últimos 7 dias' : 'Seus lançamentos dos últimos 7 dias';
+  document.getElementById('sub-meus').textContent = veTodos
+    ? `${varias ? 'Todas as unidades' : nomeUnidade(unidadesDoUsuario()[0])} · ${meus.length} lançamento(s) · toque numa linha para ver os detalhes.` : '';
+  document.getElementById('cab-meus').innerHTML = '<th>Data</th><th>Turno</th>'
+    + (varias ? '<th>Unidade</th>' : '') + (veTodos ? '<th>Lançado por</th>' : '')
+    + '<th>Categoria</th><th>Descrição</th><th class="n">Valor</th>';
+  const colunas = 5 + (varias?1:0) + (veTodos?1:0);
   document.getElementById('tab-meus').innerHTML = meus.length ? meus.map(l=>`
     <tr class="linha-detalhe" tabindex="0" data-click="abrirDetalhe('lancamento', ${AppEstado.dados.lancamentos.indexOf(l)})">
       <td>${dataBr(l.data)}</td>
       <td><span class="selo ${l.turno}">${l.turno==='dia'?'Dia':'Noite'}</span></td>
+      ${varias ? `<td>${esc(nomeUnidade(l.unidade))}</td>` : ''}${veTodos ? `<td>${esc(l.por||'—')}</td>` : ''}
       <td>${nomeCategoria(l.categoria)}</td>
       <td>${esc(l.obs||'—')}</td>
       <td class="n num ${l.tipo==='entrada'?'verde':'vermelho'}">${l.tipo==='saida'?'−':''}${fmt(l.valor)}</td>
     </tr>`).join('')
-    : '<tr><td colspan="5" class="vazio">Você não lançou nada nos últimos 7 dias. Use o formulário acima.</td></tr>';
+    : `<tr><td colspan="${colunas}" class="vazio">${veTodos ? 'Nenhum lançamento nos últimos 7 dias.' : 'Você não lançou nada nos últimos 7 dias. Use o formulário acima.'}</td></tr>`;
 
   const painelRateio=document.getElementById('painel-notas-rateadas');
   const podeVerRateio = usuario.papel==='admin' || usuario.papel==='gerente';

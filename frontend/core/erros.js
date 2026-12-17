@@ -56,7 +56,7 @@ function protegido(fn, nome){
  'prevejaFotoVistoria','removerFotoVistoria','renderizarFotosPendentesVistoria','salvarVistoria','desenharVistorias',
  'apagar','irParaCadastroBoleto','mudarSituacaoBoleto','montarFormCompraConjunta','montarUnidadesConjunta','dividirValorConjunta','salvarBoleto','marcarBoletoPago',
  'desenharBoletos','ajustarParcelaAtual','recalcularValorParcela','salvarParcela','desenharFechamento',
- 'montarCheckboxesUnidades','mudarPapelForm','limparFormUsuario','editarUsuario','excluirUsuario','salvarUsuario',
+ 'montarCheckboxesUnidades','mudarPapelForm','novoUsuario','cancelarFormUsuario','escolherPapelUsuario','marcarTodosUsuarioForm','atualizarContagensUsuarioForm','filtrarUsuariosPapel','filtrarExclusoes','filtrarExclusoesPorPessoa','limparFiltrosExclusoes','mostrarMaisExclusoes','editarUsuarioDoDetalhe','limparFormUsuario','editarUsuario','excluirUsuario','salvarUsuario',
  'desenharUsuarios','desenharRede','alternarGrupoChecklist','desenharDashboardVistoria',
  'prevejaFotoImposto','removerFotoImposto','nomeTipoConta','competenciaBr','salvarImposto',
  'abrirDialogTiposDespesa','fecharDialogTiposDespesa','salvarTipoDespesa','renomearTipoDespesa','alternarTipoDespesa','excluirTipoDespesa','desenharTiposDespesa','montarTiposDespesa',
