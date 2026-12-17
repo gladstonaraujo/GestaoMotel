@@ -12,7 +12,7 @@
   align-items:end;padding:28px 0 34px;border-bottom:1px solid var(--line);
 }
 .fin-rotulo{display:block;font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--slate)}
-.fin-numeral{
+.fin-numeral{white-space:nowrap;
   display:block;margin:10px 0 12px;font-size:clamp(40px,7.2vw,76px);font-weight:600;
   letter-spacing:-.035em;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums;
 }
@@ -329,3 +329,56 @@ td.fin-dif.faltou{color:var(--saida)}td.fin-dif.sobrou{color:var(--dia)}td.fin-d
   .fin-ev-acum-svg:has(.fin-ev-ponto-grupo:hover) .fin-ev-final{opacity:0}
 }
 @media (prefers-reduced-motion:reduce){.fin-ev-acum-svg .fin-ev-ponto{transition:none}}
+.fin-resultado{min-width:0}
+
+/* Tabela de compras registradas */
+.fin-compras-tab{table-layout:fixed;min-width:640px}
+.fin-compras-tab .c-tipo{width:136px}
+.fin-compras-tab .c-data{width:112px}
+.fin-compras-tab .c-valor{width:150px}
+.fin-compras-tab .c-sit{width:112px}
+.fin-compras-tab thead th{background:var(--bg-pill);color:var(--ink);font-weight:700;border-bottom:2px solid var(--line-forte)}
+#fin-compras-tabela td{padding-top:13px;padding-bottom:13px}
+#fin-compras-tabela .fin-compra-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:560;color:var(--ink)}
+#fin-compras-tabela .fin-compra-data{color:var(--slate-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+#fin-compras-tabela .fin-compra-valor{font-weight:750;font-size:16.5px;letter-spacing:-.01em;color:var(--saida);font-variant-numeric:tabular-nums}
+#fin-compras-tabela .fin-compra-valor.pago{color:var(--slate-2)}
+#fin-compras-tabela td.vazio{text-align:left;padding:22px 4px;font-weight:400}
+.fin-situacao{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:650;white-space:nowrap}
+.fin-situacao.ok{background:var(--entrada-fraca);color:var(--entrada)}
+.fin-situacao.pendente{background:var(--dia-fraca);color:var(--dia)}
+#fin-compras-andamento .vazio{padding:14px 0;text-align:left}
+.fin-compras-bloco .fin-bloco-topo{margin-bottom:12px}
+
+/* Paginação dos movimentos */
+.fin-paginacao{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between;margin:14px 0 4px}
+.fin-pag-info{font-size:13px;color:var(--slate-2);font-variant-numeric:tabular-nums}
+.fin-pag-botoes{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.fin-pag-num,.fin-pag-seta{
+  min-width:34px;height:34px;padding:0 8px;border:1px solid var(--line);border-radius:var(--raio-sm);background:var(--bg-input);
+  color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;
+  transition:background-color .15s ease,border-color .15s ease,transform .16s var(--fin-ease);
+}
+.fin-pag-num:active,.fin-pag-seta:active{transform:scale(.95)}
+.fin-pag-num.atual{background:var(--ink);border-color:var(--ink);color:var(--bg-input);cursor:default}
+.fin-pag-seta:disabled{opacity:.4;cursor:default}
+.fin-pag-num:focus-visible,.fin-pag-seta:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.fin-pag-reticencias{padding:0 4px;color:var(--slate)}
+.fin-pag-tamanho{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--slate-2)}
+.fin-pag-tamanho select{height:34px}
+@media (hover:hover) and (pointer:fine){
+  .fin-pag-num:not(.atual):hover,.fin-pag-seta:not(:disabled):hover{background:var(--bg-pill);border-color:var(--line-forte)}
+}
+@media (max-width:520px){.fin-paginacao{justify-content:center}.fin-pag-info{width:100%;text-align:center}}
+
+/* Ordenação pelos títulos */
+.fin-ordena{
+  display:inline-flex;align-items:center;gap:5px;padding:0;background:none;border:0;cursor:pointer;
+  font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;white-space:nowrap;
+}
+.fin-ordena::after{content:"↕";font-size:11px;opacity:.35;transition:opacity .15s ease}
+th[aria-sort="ascending"] .fin-ordena::after{content:"▲";opacity:1;color:var(--acento)}
+th[aria-sort="descending"] .fin-ordena::after{content:"▼";opacity:1;color:var(--acento)}
+.fin-ordena:focus-visible{outline:2px solid var(--acento);outline-offset:3px;border-radius:3px}
+@media (hover:hover) and (pointer:fine){.fin-ordena:hover::after{opacity:.9}}
+.fin-pag-tamanho{white-space:nowrap}

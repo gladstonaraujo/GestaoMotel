@@ -86,9 +86,9 @@
     <section class="fin-bloco fin-ev-bloco" aria-labelledby="fin-t-ev-tab">
       <div class="fin-bloco-topo"><h3 id="fin-t-ev-tab">Dia a dia</h3></div>
       <div class="fin-tabela-rolagem">
-        <table class="dados">
+        <table class="dados" data-tabela-fin="evo">
           <thead><tr>
-            <th>Dia</th><th class="n">Entradas</th><th class="n">Saídas</th><th class="n">Fora do caixa</th><th class="n">Resultado</th><th class="n">Acumulado</th>
+            <th data-col="dia" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('evo','dia')">Dia</button></th><th data-col="e" class="n" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('evo','e')">Entradas</button></th><th data-col="s" class="n" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('evo','s')">Saídas</button></th><th data-col="f" class="n" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('evo','f')">Fora do caixa</button></th><th data-col="resultado" class="n" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('evo','resultado')">Resultado</button></th><th data-col="acum" class="n" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('evo','acum')">Acumulado</button></th>
           </tr></thead>
           <tbody id="fin-ev-tabela"></tbody>
           <tfoot id="fin-ev-total"></tfoot>
@@ -110,13 +110,21 @@
     </div>
     <p class="fin-mov-resumo" id="fin-mov-resumo" aria-live="polite"></p>
     <div class="fin-tabela-rolagem">
-      <table class="dados">
+      <table class="dados" data-tabela-fin="mov">
         <thead><tr>
-          <th>Data</th><th>Turno</th><th>Categoria</th><th>Descrição</th><th>Lançado por</th><th>Foto</th><th class="n">Valor</th><th class="n">Ações</th>
+          <th data-col="data" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('mov','data')">Data</button></th><th data-col="turno" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('mov','turno')">Turno</button></th><th data-col="categoria" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('mov','categoria')">Categoria</button></th><th data-col="descricao" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('mov','descricao')">Descrição</button></th><th data-col="por" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('mov','por')">Lançado por</button></th><th>Foto</th><th data-col="valor" class="n" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('mov','valor')">Valor</button></th><th class="n">Ações</th>
         </tr></thead>
         <tbody id="fin-mov-tabela"></tbody>
       </table>
     </div>
+    <nav class="fin-paginacao oculto" id="fin-mov-paginacao" aria-label="Paginação dos movimentos">
+      <span class="fin-pag-info" id="fin-mov-pag-info" aria-live="polite"></span>
+      <div class="fin-pag-botoes" id="fin-mov-pag-botoes"></div>
+      <label class="fin-pag-tamanho">Por página
+        <select id="fin-mov-por-pagina" data-change="mudarItensPorPaginaMovimentos()">
+          <option value="25" selected>25</option><option value="50">50</option><option value="100">100</option>
+        </select></label>
+    </nav>
   </div>
 
   <div id="fin-painel-compras" class="oculto" role="tabpanel" aria-labelledby="fin-aba-compras">
@@ -131,8 +139,9 @@
     <section class="fin-compras-bloco" aria-labelledby="fin-t-recentes">
       <div class="fin-bloco-topo"><h3 id="fin-t-recentes">Registradas recentemente</h3><span class="fin-bloco-apoio" id="fin-compras-contagem"></span></div>
       <div class="fin-tabela-rolagem">
-        <table class="dados">
-          <thead><tr><th>Tipo</th><th>Descrição</th><th>Data</th><th class="n">Valor desta unidade</th><th class="n">Situação</th></tr></thead>
+        <table class="dados fin-compras-tab" data-tabela-fin="compras">
+          <colgroup><col class="c-tipo"><col><col class="c-data"><col class="c-valor"><col class="c-sit"></colgroup>
+          <thead><tr><th data-col="tipo" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('compras','tipo')">Tipo</button></th><th data-col="descricao" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('compras','descricao')">Descrição</button></th><th data-col="data" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('compras','data')">Data</button></th><th data-col="valor" class="n" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('compras','valor')">Valor</button></th><th data-col="situacao" class="n" aria-sort="none"><button type="button" class="fin-ordena" data-click="ordenarFinancas('compras','situacao')">Situação</button></th></tr></thead>
           <tbody id="fin-compras-tabela"></tbody>
         </table>
       </div>

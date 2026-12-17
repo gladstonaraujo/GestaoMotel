@@ -65,6 +65,20 @@ function linhaRazaoFinanceira(rotulo, valor, {sinal='', forte=false, classe=''}=
   </div>`;
 }
 
+// O número grande encolhe até caber na largura da coluna (valores de sete dígitos não quebram linha).
+function ajustarNumeraisFinancas(){
+  document.querySelectorAll('#tela-financas .fin-numeral').forEach(el=>{
+    if(!el.clientWidth) return;
+    el.style.fontSize='';
+    let tamanho=parseFloat(getComputedStyle(el).fontSize);
+    while(el.scrollWidth>el.clientWidth+1 && tamanho>18){
+      tamanho-=2;
+      el.style.fontSize=tamanho+'px';
+    }
+  });
+}
+window.addEventListener('resize',()=>ajustarNumeraisFinancas());
+
 function desenharFinancas(){
   aplicarAbaFinancas();
   desenharAtalhosFinancas();
@@ -98,6 +112,7 @@ function desenharFinancas(){
   desenharMovimentosFinancas();
   desenharComprasFinancas();
   desenharFechamentoDeTurno();
+  ajustarNumeraisFinancas();
 }
 
 function desenharAPagarFinancas(unidade){
@@ -457,7 +472,9 @@ function desenharEvolucaoFinancas(){
   const cor=v=>v<0?' vermelho':'';
   const maiorResultado=Math.max(1,...dias.map(d=>Math.abs(d.resultado)));
   const fimDeSemana=dia=>[0,6].includes(new Date(dia+'T12:00:00').getDay());
-  document.getElementById('fin-ev-tabela').innerHTML=dias.map(d=>{
+  marcarOrdemFin('evo');
+  const linhasEvo=ordenarFin(dias,'evo',{dia:d=>d.n,e:d=>d.e,s:d=>d.s,f:d=>d.f,resultado:d=>d.resultado,acum:d=>d.acum},(a,b)=>a.n-b.n);
+  document.getElementById('fin-ev-tabela').innerHTML=linhasEvo.map(d=>{
     const largura=Math.round(Math.abs(d.resultado)/maiorResultado*100);
     return `
     <tr class="${d.movimento?'':'fin-ev-sem-movimento'}${fimDeSemana(d.dia)?' fin-ev-fds':''}">
@@ -471,6 +488,7 @@ function desenharEvolucaoFinancas(){
   document.getElementById('fin-ev-total').innerHTML=dias.length ? `
     <tr><th>Total</th><th class="n num">${fmt(total.e)}</th><th class="n num">${fmt(total.s)}</th><th class="n num">${fmt(total.f)}</th>
     <th class="n num${cor(total.resultado)}">${fmt(total.resultado)}</th><th class="n num${cor(dias[dias.length-1].acum)}">${fmt(dias[dias.length-1].acum)}</th></tr>` : '';
+  ajustarNumeraisFinancas();
 }
 
 /* ---------- Abas internas e lista completa ---------- */
@@ -500,6 +518,7 @@ function mudarAbaFinancas(nome){
   history.replaceState(null,'',nome==='resumo' ? '#/financas' : '#/financas?aba='+nome);
   aplicarAbaFinancas();
   atualizarSeletorDeUnidades();
+  ajustarNumeraisFinancas();
 }
 
 function linhaDaAgenda(i){
@@ -527,7 +546,61 @@ function desenharAPagarCompleto(){
 }
 
 /* ---------- Movimentos do período ---------- */
-const FIN_MAX_LINHAS=200;
+/* ---------- Ordenação pelos títulos das tabelas ---------- */
+const ORDEM_FIN_PADRAO={mov:{col:'data',dir:'desc'}, compras:{col:'data',dir:'desc'}, evo:{col:'dia',dir:'asc'}};
+const ORDEM_FIN_COLUNAS_TEXTO=new Set(['turno','categoria','descricao','por','tipo','situacao']);
+function ordemFin(tabela){
+  const guardadas=AppEstado.ui.ordemFin || (AppEstado.ui.ordemFin={});
+  return guardadas[tabela] || (guardadas[tabela]={...ORDEM_FIN_PADRAO[tabela]});
+}
+function ordenarFin(lista, tabela, extratores, desempate){
+  const {col,dir}=ordemFin(tabela), pega=extratores[col] || extratores[ORDEM_FIN_PADRAO[tabela].col], sinal=dir==='asc'?1:-1;
+  return [...lista].sort((a,b)=>{
+    const x=pega(a), y=pega(b);
+    const c = typeof x==='number' && typeof y==='number' ? x-y : String(x).localeCompare(String(y),'pt-BR',{numeric:true,sensitivity:'base'});
+    return c*sinal || desempate(a,b);
+  });
+}
+function marcarOrdemFin(tabela){
+  const {col,dir}=ordemFin(tabela);
+  document.querySelectorAll(`[data-tabela-fin="${tabela}"] thead th[data-col]`).forEach(th=>{
+    th.setAttribute('aria-sort', th.dataset.col===col ? (dir==='asc'?'ascending':'descending') : 'none');
+  });
+}
+function ordenarFinancas(tabela, col){
+  if(!ORDEM_FIN_PADRAO[tabela]) return;
+  const atual=ordemFin(tabela);
+  AppEstado.ui.ordemFin[tabela] = atual.col===col
+    ? {col, dir:atual.dir==='asc'?'desc':'asc'}
+    : {col, dir:ORDEM_FIN_COLUNAS_TEXTO.has(col) || (tabela==='evo' && col==='dia') ? 'asc' : 'desc'};
+  if(tabela==='mov'){ AppEstado.ui.paginaMovimentos=1; desenharMovimentosFinancas(); }
+  else if(tabela==='compras') desenharComprasFinancas();
+  else desenharEvolucaoFinancas();
+}
+
+// Paginação da tabela de movimentos: a página volta para a 1ª quando muda qualquer filtro.
+let assinaturaMovimentos='';
+function irParaPaginaMovimentos(n){
+  AppEstado.ui.paginaMovimentos=Math.max(1,Math.floor(Number(n))||1);
+  desenharMovimentosFinancas();
+  document.getElementById('fin-mov-resumo').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function mudarItensPorPaginaMovimentos(){
+  AppEstado.ui.paginaMovimentos=1;
+  desenharMovimentosFinancas();
+}
+function botoesDePagina(atual,total){
+  const mostrar=new Set([1,total,atual-1,atual,atual+1]);
+  const numeros=[...mostrar].filter(n=>n>=1&&n<=total).sort((a,b)=>a-b);
+  const itens=[];
+  numeros.forEach((n,i)=>{
+    if(i>0 && n-numeros[i-1]>1) itens.push('<span class="fin-pag-reticencias" aria-hidden="true">…</span>');
+    itens.push(`<button type="button" class="fin-pag-num${n===atual?' atual':''}" data-click="irParaPaginaMovimentos(${n})" ${n===atual?'aria-current="page"':''} aria-label="Página ${n}">${n}</button>`);
+  });
+  return `<button type="button" class="fin-pag-seta" data-click="irParaPaginaMovimentos(${atual-1})" ${atual<=1?'disabled':''} aria-label="Página anterior">‹</button>
+    ${itens.join('')}
+    <button type="button" class="fin-pag-seta" data-click="irParaPaginaMovimentos(${atual+1})" ${atual>=total?'disabled':''} aria-label="Próxima página">›</button>`;
+}
 
 function prepararFiltroCategoriaMovimentos(){
   const campo=document.getElementById('fin-m-categoria');
@@ -546,16 +619,30 @@ function desenharMovimentosFinancas(){
 
   const movs=filtrar({unidade,datas})
     .filter(l=>(!tipo||l.tipo===tipo) && (!categoria||l.categoria===categoria) && (!busca||(l.obs||'').toLowerCase().includes(busca)))
-    .sort((a,b)=> a.data!==b.data ? (a.data<b.data?1:-1) : String(b.criadoEm||'').localeCompare(String(a.criadoEm||'')));
+;
+  const movsOrdenados=ordenarFin(movs,'mov',{
+    data:l=>l.data, turno:l=>l.turno, categoria:l=>nomeCategoria(l.categoria), descricao:l=>l.obs||'',
+    por:l=>l.por==='sistema'?'':(l.por||''), valor:l=>l.tipo==='saida'?-l.valor:l.valor
+  },(a,b)=>String(b.criadoEm||'').localeCompare(String(a.criadoEm||'')));
+  marcarOrdemFin('mov');
 
   const entradas=somar(movs.filter(l=>l.tipo==='entrada')), saidas=somar(movs.filter(l=>l.tipo==='saida'));
   document.getElementById('fin-mov-resumo').innerHTML = movs.length
-    ? `<strong>${movs.length}</strong> ${movs.length===1?'lançamento':'lançamentos'} · entradas <span class="num verde">${fmt(entradas)}</span> · saídas <span class="num vermelho">${fmt(saidas)}</span>${movs.length>FIN_MAX_LINHAS?` · mostrando os ${FIN_MAX_LINHAS} mais recentes`:''}`
+    ? `<strong>${movs.length}</strong> ${movs.length===1?'lançamento':'lançamentos'} · entradas <span class="num verde">${fmt(entradas)}</span> · saídas <span class="num vermelho">${fmt(saidas)}</span>`
     : '';
+
+  const porPagina=parseInt(document.getElementById('fin-mov-por-pagina').value,10)||25;
+  const assinatura=[unidade.join(),datas[0],datas[datas.length-1],tipo,categoria,busca].join('|');
+  if(assinatura!==assinaturaMovimentos){ assinaturaMovimentos=assinatura; AppEstado.ui.paginaMovimentos=1; }
+  const totalPaginas=Math.max(1,Math.ceil(movs.length/porPagina));
+  const pagina=Math.min(AppEstado.ui.paginaMovimentos||1,totalPaginas);
+  AppEstado.ui.paginaMovimentos=pagina;
+  const inicio=(pagina-1)*porPagina;
+  const visiveis=movsOrdenados.slice(inicio,inicio+porPagina);
 
   const podeApagar=temPermissaoFinanceira(usuario,'excluir_lancamentos');
   const podeEditar=temPermissaoFinanceira(usuario,'editar_valores');
-  document.getElementById('fin-mov-tabela').innerHTML = movs.length ? movs.slice(0,FIN_MAX_LINHAS).map(l=>{
+  document.getElementById('fin-mov-tabela').innerHTML = movs.length ? visiveis.map(l=>{
     const i=AppEstado.dados.lancamentos.indexOf(l);
     const legenda=`${nomeCategoria(l.categoria)} · ${dataBr(l.data)} · ${fmt(l.valor)}`;
     const alterada=l.dataAlterada ? `<span class="aviso-editado" title="Registrado em ${dataBr(l.registradoEm)}">data alterada</span>` : '';
@@ -571,6 +658,11 @@ function desenharMovimentosFinancas(){
       <td class="n">${podeEditar?`<button class="btn-mini" data-click="editarValorLancamento(${i})">Editar</button>`:''}${podeApagar?` <button class="btn-mini" data-click="apagar(${i})">Excluir</button>`:''}${!podeEditar&&!podeApagar?'—':''}</td>
     </tr>`;
   }).join('') : '<tr><td colspan="8" class="vazio">Nenhum lançamento com esses filtros neste período. Use "Novo lançamento" para registrar.</td></tr>';
+
+  const paginacao=document.getElementById('fin-mov-paginacao');
+  paginacao.classList.toggle('oculto',!movs.length);
+  document.getElementById('fin-mov-pag-info').textContent=movs.length ? `${inicio+1}–${inicio+visiveis.length} de ${movs.length}` : '';
+  document.getElementById('fin-mov-pag-botoes').innerHTML=totalPaginas>1 ? botoesDePagina(pagina,totalPaginas) : '';
 }
 
 /* ---------- Compras: um ponto de entrada para cada tipo de compra ---------- */
@@ -650,15 +742,18 @@ function desenharComprasFinancas(){
   const progresso=document.getElementById('lista-compras-parceladas').innerHTML;
   document.getElementById('fin-compras-andamento').innerHTML=progresso;
 
-  const lista=comprasRegistradas(unidade);
+  const lista=ordenarFin(comprasRegistradas(unidade),'compras',{
+    tipo:c=>c.tipo, descricao:c=>c.descricao, data:c=>c.data, valor:c=>c.valor, situacao:c=>c.situacao
+  },(a,b)=>a.data<b.data?1:a.data>b.data?-1:0);
+  marcarOrdemFin('compras');
   document.getElementById('fin-compras-contagem').textContent = lista.length>15 ? 'mostrando as 15 mais recentes' : '';
   document.getElementById('fin-compras-tabela').innerHTML = lista.length
     ? lista.slice(0,15).map(c=>`<tr>
         <td><span class="fin-etiqueta">${esc(c.tipo)}</span></td>
-        <td>${esc(c.descricao)}</td>
-        <td>${esc(c.rotuloData)}</td>
-        <td class="n num">${fmt(c.valor)}</td>
-        <td class="n">${esc(c.situacao)}</td>
+        <td class="fin-compra-desc" title="${esc(c.descricao)}">${esc(c.descricao)}</td>
+        <td class="fin-compra-data">${esc(c.rotuloData)}</td>
+        <td class="n num fin-compra-valor${c.situacao==='Pago'?' pago':''}">${fmt(c.valor)}</td>
+        <td class="n"><span class="fin-situacao ${c.situacao==='A pagar'?'pendente':'ok'}">${esc(c.situacao)}</span></td>
       </tr>`).join('')
     : '<tr><td colspan="5" class="vazio">Nenhuma compra registrada para esta unidade ainda.</td></tr>';
 }
