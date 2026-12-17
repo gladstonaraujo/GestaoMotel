@@ -102,20 +102,42 @@
 .itens-resumo-mais{display:inline-block;margin-left:4px;padding:0 7px;border-radius:99px;background:var(--bg-pill);color:var(--slate-2);font-size:12px;font-weight:600}
 
 /* ---------- VISTORIA DE SUÍTES ---------- */
-.linha-checklist{padding:12px 4px;border-bottom:1px solid var(--line)}
+.linha-checklist{border-bottom:1px solid var(--line);transition:background-color .18s ease}
 .linha-checklist:last-child{border-bottom:0}
-.linha-checklist .topo-item{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.linha-checklist .nome-item{flex:1;min-width:0;font-size:13.5px;line-height:1.35}
-.btn-problema{
-  flex-shrink:0;padding:6px 14px;border:1px solid var(--line-forte);background:transparent;border-radius:8px;
-  font-size:12.5px;font-weight:500;color:var(--slate);transition:background-color .15s ease,color .15s ease,border-color .15s ease;
+/* a linha inteira é o botão: 48px de altura, bom para o polegar */
+.linha-checklist .topo-item{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 6px;border:0;background:transparent;
+  text-align:left;color:var(--ink);border-radius:var(--raio-sm);
+  transition:background-color .15s ease,transform .16s var(--ease-out);
 }
-.btn-problema:active{transform:scale(.97)}
-.btn-problema.ligado{background:var(--saida);border-color:var(--saida);color:#fff;font-weight:650}
-@media (hover:hover) and (pointer:fine){.btn-problema:not(.ligado):hover{color:var(--ink);border-color:var(--slate)}}
-.linha-checklist.com-problema{background:color-mix(in srgb,var(--saida) 5%,transparent);border-radius:var(--raio-sm)}
-.detalhe-problema{margin-top:8px}
-.detalhe-problema input{font-size:13px}
+.linha-checklist .topo-item:active{transform:scale(.99)}
+@media (hover:hover) and (pointer:fine){.linha-checklist:not(.com-problema) .topo-item:hover{background:var(--bg-tabela-hover)}}
+.linha-checklist .nome-item{flex:1;min-width:0;font-size:14px;line-height:1.35}
+.vst-marca{
+  flex:none;position:relative;width:22px;height:22px;border-radius:50%;
+  background:color-mix(in srgb,var(--entrada) 14%,transparent);color:var(--entrada);
+  transition:background-color .18s ease,color .18s ease;
+}
+.vst-marca::before{
+  content:"";position:absolute;left:7px;top:4px;width:5px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);
+  transition:opacity .15s ease;
+}
+.vst-marca::after{
+  content:"!";position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:800;line-height:1;opacity:0;
+  transition:opacity .15s ease;
+}
+.com-problema .vst-marca{background:var(--saida);color:#fff}
+.com-problema .vst-marca::before{opacity:0}
+.com-problema .vst-marca::after{opacity:1}
+.vst-estado{flex:none;font-size:12px;font-weight:600;color:var(--slate);min-width:58px;text-align:right}
+.com-problema .vst-estado{color:var(--saida)}
+.linha-checklist.com-problema{background:color-mix(in srgb,var(--saida) 6%,transparent);border-radius:var(--raio-sm)}
+/* a descrição do problema abre/fecha por altura (grid 0fr→1fr: sem medir nada em JS) */
+.detalhe-problema{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s var(--ease-out)}
+.detalhe-problema>div{overflow:hidden;min-height:0}
+.com-problema .detalhe-problema{grid-template-rows:1fr}
+.detalhe-problema input{margin:2px 6px 12px;width:calc(100% - 12px);font-size:13.5px}
+@media (prefers-reduced-motion:reduce){.detalhe-problema{transition:none}}
 
 .grupo-checklist{border:1px solid var(--line);border-radius:var(--raio);margin-bottom:12px;overflow:hidden;background:var(--card);box-shadow:var(--sombra-1)}
 .titulo-grupo-checklist{
@@ -135,14 +157,38 @@
 }
 .btn-confirmar-area:active:not(:disabled){transform:scale(.99)}
 .btn-confirmar-area:disabled{background:transparent;border-color:var(--line-forte);color:var(--entrada);cursor:default}
-.vistoria-progresso{margin-bottom:12px}
-.vistoria-progresso-txt{font-size:13.5px;color:var(--slate);margin-bottom:6px}
-.vistoria-progresso-txt strong{color:var(--ink);font-variant-numeric:tabular-nums}
 .txt-problema{color:var(--saida);font-weight:600}
+/* andamento: chips das áreas (levam até a área) e trilho; fica visível ao rolar */
+.vistoria-progresso{position:sticky;top:68px;z-index:12;margin:0 calc(var(--calha,16px)*-1) 14px;padding:10px var(--calha,16px) 8px;background:var(--bg-topo);-webkit-backdrop-filter:saturate(180%) blur(12px);backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid var(--line)}
+.vst-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}
+.vst-chips::-webkit-scrollbar{display:none}
+.vst-chip{
+  flex:none;display:inline-flex;align-items:center;gap:7px;padding:6px 12px 6px 8px;border:1px solid var(--line-forte);border-radius:99px;
+  background:var(--card);color:var(--slate-2);font-size:13px;font-weight:550;
+  transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .16s var(--ease-out);
+}
+.vst-chip:active{transform:scale(.96)}
+.vst-chip-marca{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line-forte);font-size:10px;font-style:normal;font-weight:800;line-height:1;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
+.vst-chip.ok{border-color:color-mix(in srgb,var(--entrada) 45%,var(--line));color:var(--ink)}
+.vst-chip.ok .vst-chip-marca{background:var(--entrada);border-color:var(--entrada);color:#fff}
+.vst-chip b{padding:0 6px;border-radius:99px;background:var(--saida);color:#fff;font-size:11px;font-weight:700}
+@media (hover:hover) and (pointer:fine){.vst-chip:hover{border-color:var(--slate)}}
+.grupo-checklist{scroll-margin-top:150px}
+@media (max-width:640px){.vistoria-progresso{top:0}.grupo-checklist{scroll-margin-top:84px}}
 .vistoria-trilho{height:4px;border-radius:99px;background:var(--bg-pill);overflow:hidden}
 .vistoria-preenche{height:100%;background:var(--entrada);border-radius:99px;transition:width .25s cubic-bezier(.23,1,.32,1)}
 .aviso-rascunho{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border:1px solid var(--line-forte);border-radius:var(--raio-sm);background:var(--bg-pill);font-size:13px;color:var(--slate-2)}
-#btn-salvar-vistoria:disabled{opacity:.45;cursor:not-allowed}
+.vst-obrig{margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--saida-fraca);color:var(--saida);font-size:11px;font-weight:650}
+/* barra de salvar sempre à mão, mesmo com a lista comprida */
+.vst-barra-salvar{position:sticky;bottom:0;z-index:12;margin:18px calc(var(--calha,16px)*-1) 0;padding:10px var(--calha,16px) calc(10px + env(safe-area-inset-bottom));background:var(--bg-topo);-webkit-backdrop-filter:saturate(180%) blur(12px);backdrop-filter:saturate(180%) blur(12px);border-top:1px solid var(--line)}
+.vst-barra-salvar .aviso-ok:empty{display:none}
+.vst-barra-salvar .aviso-ok{display:block;margin-bottom:6px;font-size:13px}
+.vst-barra-linha{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.vst-barra-resumo{font-size:13.5px;color:var(--slate)}
+.vst-barra-resumo strong{color:var(--ink);font-variant-numeric:tabular-nums}
+#btn-salvar-vistoria{flex:none;opacity:.6;transition:opacity .2s ease,transform .16s var(--ease-out),background-color .2s ease}
+#btn-salvar-vistoria.pronto{opacity:1}
+#btn-salvar-vistoria:active{transform:scale(.97)}
 .corpo-grupo-checklist{padding:4px 18px}
 
 

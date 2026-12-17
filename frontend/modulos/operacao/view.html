@@ -106,7 +106,7 @@
       <div class="form-linha">
         <div>
           <label for="fv-suite">Suíte (número ou nome)</label>
-          <input id="fv-suite" placeholder="ex.: 12" data-input="agendarRascunhoVistoria()">
+          <input id="fv-suite" placeholder="ex.: 12" autocomplete="off" enterkeyhint="next" data-input="agendarRascunhoVistoria()">
         </div>
         <div>
           <label for="fv-turno">Turno</label>
@@ -117,7 +117,6 @@
         </div>
       </div>
 
-      <label class="rotulo-bloco">Checklist</label>
       <div id="checklist-vistoria"></div>
 
       <div class="form-linha u-mt-14">
@@ -129,7 +128,7 @@
 
       <div class="form-linha oculto" id="bloco-foto-vistoria">
         <div class="u-coluna-inteira">
-          <label>Fotos da suíte (obrigatório se algum item for marcado "Problema") — só gerente e diretor anexam</label>
+          <label>Fotos do problema <span class="vst-obrig">obrigatório</span> — só gerente e diretor anexam</label>
           <div class="campo-foto">
             <button type="button" class="btn-anexar" data-click="document.getElementById('fv-foto').click()">Anexar fotos</button>
             <input type="file" id="fv-foto" accept="image/*" capture="environment" multiple data-change="prevejaFotoVistoria(this)">
@@ -139,10 +138,12 @@
         </div>
       </div>
 
-      <div class="acoes-form">
-        <button class="btn-salvar" id="btn-salvar-vistoria" data-click="salvarVistoria()">Salvar vistoria</button>
-        <span id="aviso-confirmar-vistoria" class="aviso-data-campo"></span>
-        <span id="msg-vistoria" class="aviso-ok"></span>
+      <div class="vst-barra-salvar">
+        <span id="msg-vistoria" class="aviso-ok" role="status"></span>
+        <div class="vst-barra-linha">
+          <span id="aviso-confirmar-vistoria" class="vst-barra-resumo" aria-live="polite"></span>
+          <button class="btn-salvar" id="btn-salvar-vistoria" data-click="salvarVistoria()">Salvar vistoria</button>
+        </div>
       </div>
     </div>
   </div>

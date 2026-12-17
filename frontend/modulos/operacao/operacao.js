@@ -15,14 +15,16 @@ function respostaVistoria(id){
 function linhaChecklistHTML(it){
   const r=respostaVistoria(it.id);
   const problema=r.status==='problema';
+  // a linha inteira é o alvo do toque (48px): OK por padrão, um toque marca problema, outro desmarca
   return `<div class="linha-checklist${problema?' com-problema':''}" data-item="${esc(it.id)}" data-status="${r.status}">
-    <div class="topo-item">
+    <button type="button" class="topo-item" aria-pressed="${problema}" data-click="marcarItemVistoria('${escArg(it.id)}','${escArg(problema?'ok':'problema')}')">
+      <span class="vst-marca" aria-hidden="true"></span>
       <span class="nome-item">${esc(it.nome)}</span>
-      <button type="button" class="btn-problema${problema?' ligado':''}" aria-pressed="${problema}" data-click="marcarItemVistoria('${escArg(it.id)}','${escArg(problema?'ok':'problema')}')">Problema</button>
-    </div>
-    <div class="detalhe-problema${problema?'':' oculto'}">
-      <input type="text" value="${esc(r.obs)}" data-input="registrarObsItemVistoria('${escArg(it.id)}',this)" placeholder="Descreva o problema (ex.: mancha no lençol, controle da TV sem pilha)">
-    </div>
+      <span class="vst-estado">${problema?'Problema':'OK'}</span>
+    </button>
+    <div class="detalhe-problema"${problema?'':' inert'}><div>
+      <input type="text" value="${esc(r.obs)}" data-input="registrarObsItemVistoria('${escArg(it.id)}',this)" placeholder="O que houve? (ex.: mancha no lençol, controle sem pilha)" aria-label="Descrição do problema: ${esc(it.nome)}">
+    </div></div>
   </div>`;
 }
 
@@ -52,14 +54,14 @@ function montarChecklistVistoria(){
     const total=grupos.reduce((n,g)=>n+g.itens.length,0);
     aviso.textContent = modo==='rapida'
       ? `Vistoria rápida de início de plantão — ${total} itens essenciais.`
-      : `Vistoria completa — ${total} itens em ${grupos.length} áreas. Tudo começa como OK: marque só o que tiver problema e confirme cada área.`;
+      : `${total} itens em ${grupos.length} áreas. Tudo começa como OK: toque só no que tiver problema e confirme cada área.`;
   }
 
   // confirmações de áreas que não existem mais (pergunta removida/categoria vazia) não contam
   estado.confirmadas=estado.confirmadas.filter(id=>grupos.some(g=>g.id===id));
   const primeiraPendente=grupos.find(g=>!estado.confirmadas.includes(g.id));
 
-  cont.innerHTML = '<div class="vistoria-progresso" id="vistoria-progresso" aria-live="polite"></div>' + grupos.map(g=>{
+  cont.innerHTML = '<nav class="vistoria-progresso" id="vistoria-progresso" aria-label="Áreas da vistoria"></nav>' + grupos.map(g=>{
     const aberto = primeiraPendente ? g.id===primeiraPendente.id : false;
     return `<div class="grupo-checklist" data-grupo="${esc(g.id)}">
       <button type="button" class="titulo-grupo-checklist" aria-expanded="${aberto}" data-click="alternarGrupoChecklist('${escArg(g.id)}')">
@@ -92,12 +94,17 @@ function marcarItemVistoria(itemId, status){
   const problema=status==='problema';
   linha.dataset.status=status;
   linha.classList.toggle('com-problema', problema);
-  const botao=linha.querySelector('.btn-problema');
-  botao.classList.toggle('ligado', problema);
+  const botao=linha.querySelector('.topo-item');
   botao.setAttribute('aria-pressed', problema);
   botao.dataset.click=`marcarItemVistoria('${escArg(itemId)}','${problema?'ok':'problema'}')`;
-  linha.querySelector('.detalhe-problema').classList.toggle('oculto', !problema);
-  if(problema) linha.querySelector('.detalhe-problema input').focus();
+  linha.querySelector('.vst-estado').textContent = problema ? 'Problema' : 'OK';
+  const detalhe=linha.querySelector('.detalhe-problema');
+  detalhe.inert=!problema;
+  if(problema) setTimeout(()=>detalhe.querySelector('input').focus({preventScroll:false}), 30);
+  // marcar de novo uma área já confirmada a reabre: a confirmação vale para o que foi visto
+  const grupo=linha.closest('.grupo-checklist');
+  const estado=estadoVistoria();
+  if(grupo && estado.confirmadas.includes(grupo.dataset.grupo)) estado.confirmadas=estado.confirmadas.filter(id=>id!==grupo.dataset.grupo);
   atualizarProgressoVistoria();
   agendarRascunhoVistoria();
 }
@@ -108,6 +115,16 @@ function registrarObsItemVistoria(itemId, input){
   agendarRascunhoVistoria();
 }
 
+// abre uma área (fechando nenhuma outra: o inspetor pode comparar) e leva até ela
+function abrirAreaVistoria(grupoId, rolar=true){
+  const corpo=document.getElementById('corpo-grupo-'+grupoId);
+  if(!corpo) return;
+  corpo.classList.remove('oculto');
+  corpo.parentNode.querySelector('.titulo-grupo-checklist').setAttribute('aria-expanded','true');
+  if(rolar) corpo.parentNode.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function irParaAreaVistoria(grupoId){ abrirAreaVistoria(grupoId); }
+
 // "Confirmar área": o inspetor declara que olhou tudo ali. Fecha a área e abre a próxima pendente.
 function confirmarAreaVistoria(grupoId){
   const estado=estadoVistoria();
@@ -116,12 +133,8 @@ function confirmarAreaVistoria(grupoId){
   const corpo=document.getElementById('corpo-grupo-'+grupoId);
   if(corpo){ corpo.classList.add('oculto'); corpo.parentNode.querySelector('.titulo-grupo-checklist').setAttribute('aria-expanded','false'); }
   const proxima=grupos.find(g=>!estado.confirmadas.includes(g.id));
-  if(proxima){
-    const proximoCorpo=document.getElementById('corpo-grupo-'+proxima.id);
-    proximoCorpo.classList.remove('oculto');
-    proximoCorpo.parentNode.querySelector('.titulo-grupo-checklist').setAttribute('aria-expanded','true');
-    proximoCorpo.parentNode.scrollIntoView({behavior:'smooth', block:'start'});
-  }
+  if(proxima) abrirAreaVistoria(proxima.id);
+  else document.getElementById('btn-salvar-vistoria')?.scrollIntoView({behavior:'smooth', block:'center'});
   atualizarProgressoVistoria();
   agendarRascunhoVistoria();
 }
@@ -149,16 +162,32 @@ function atualizarProgressoVistoria(){
 
   const confirmadas=grupos.filter(g=>estado.confirmadas.includes(g.id)).length;
   const pendentes=grupos.filter(g=>!estado.confirmadas.includes(g.id));
+  const pct=grupos.length?Math.round(confirmadas/grupos.length*100):0;
   const progresso=document.getElementById('vistoria-progresso');
   if(progresso){
-    progresso.innerHTML=`<div class="vistoria-progresso-txt"><strong>${confirmadas} de ${grupos.length}</strong> ${grupos.length>1?'áreas confirmadas':'área confirmada'}`
-      + (totalProblemas?` · <span class="txt-problema">${totalProblemas} problema${totalProblemas>1?'s':''} marcado${totalProblemas>1?'s':''}</span>`:'')
-      + `</div><div class="vistoria-trilho"><div class="vistoria-preenche" style="width:${grupos.length?Math.round(confirmadas/grupos.length*100):0}%"></div></div>`;
+    // chips só quando há mais de uma área; cada chip leva até a área
+    const chips = grupos.length>1 ? '<div class="vst-chips">'+grupos.map(g=>{
+      const ok=estado.confirmadas.includes(g.id);
+      const probs=g.itens.filter(it=>respostaVistoria(it.id).status==='problema').length;
+      return `<button type="button" class="vst-chip${ok?' ok':''}${probs?' com-problema':''}" data-click="irParaAreaVistoria('${escArg(g.id)}')">
+        <i class="vst-chip-marca" aria-hidden="true">${ok?'✓':''}</i><span>${esc(g.nome)}</span>${probs?`<b>${probs}</b>`:''}</button>`;
+    }).join('')+'</div>' : '';
+    progresso.innerHTML = chips + `<div class="vistoria-trilho"><div class="vistoria-preenche" style="width:${pct}%"></div></div>`;
   }
   const salvar=document.getElementById('btn-salvar-vistoria');
   const dica=document.getElementById('aviso-confirmar-vistoria');
-  if(salvar) salvar.disabled=pendentes.length>0;
-  if(dica) dica.textContent = pendentes.length ? `Falta confirmar: ${pendentes.map(g=>g.nome).join(', ')}.` : '';
+  if(salvar) salvar.classList.toggle('pronto', pendentes.length===0);
+  if(dica){
+    const partes=[`<strong>${confirmadas} de ${grupos.length}</strong> ${grupos.length>1?'áreas confirmadas':'área confirmada'}`];
+    if(totalProblemas) partes.push(`<span class="txt-problema">${totalProblemas} problema${totalProblemas>1?'s':''}</span>`);
+    dica.innerHTML=partes.join(' · ');
+  }
+  // fotos só entram em cena quando há problema marcado (e quem pode anexar)
+  const blocoFoto=document.getElementById('bloco-foto-vistoria');
+  if(blocoFoto && usuario){
+    const pode=usuario.papel==='admin' || usuario.papel==='gerente';
+    blocoFoto.classList.toggle('oculto', !(pode && totalProblemas>0));
+  }
 }
 
 /* =========== RASCUNHO (guardado neste aparelho, por unidade) =========== */
@@ -171,6 +200,9 @@ function chaveRascunhoVistoria(){
 }
 
 function agendarRascunhoVistoria(){
+  // qualquer ajuste do inspetor apaga um aviso de erro que já foi atendido (o de sucesso fica)
+  const aviso=document.getElementById('msg-vistoria');
+  if(aviso && aviso.style.color==='var(--saida)') aviso.textContent='';
   clearTimeout(temporizadorRascunhoVistoria);
   temporizadorRascunhoVistoria=setTimeout(salvarRascunhoVistoria, 400);
 }
@@ -198,6 +230,8 @@ function restaurarRascunhoVistoria(){
   let rascunho=null;
   try{ rascunho=JSON.parse(localStorage.getItem(chaveRascunhoVistoria())||'null'); }catch(e){ rascunho=null; }
   if(!rascunho || rascunho.modo!==modoVistoriaAtual() || Date.now()-rascunho.salvoEm>VALIDADE_RASCUNHO_VISTORIA_MS){
+    const turno=document.getElementById('fv-turno');
+    if(turno) turno.value=turnoAtual();   // sugere o turno de agora; a pessoa só troca se precisar
     return false;
   }
   AppEstado.ui.vistoriaForm={ itens:rascunho.itens||{}, confirmadas:rascunho.confirmadas||[] };
@@ -255,13 +289,18 @@ async function salvarVistoria(){
   if(!suite){
     msg.style.color='var(--saida)';
     msg.textContent='Informe o número ou nome da suíte.';
+    const campo=document.getElementById('fv-suite');
+    campo.scrollIntoView({behavior:'smooth', block:'center'});
+    campo.focus({preventScroll:true});
     return;
   }
 
   const pendentes=gruposVistoriaAtuais().filter(g=>!estadoVistoria().confirmadas.includes(g.id));
   if(pendentes.length){
+    // em vez de só reclamar, leva a pessoa até a primeira área que falta
     msg.style.color='var(--saida)';
-    msg.textContent='Confirme todas as áreas antes de salvar: '+pendentes.map(g=>g.nome).join(', ')+'.';
+    msg.textContent='Falta confirmar: '+pendentes.map(g=>g.nome).join(', ')+'.';
+    abrirAreaVistoria(pendentes[0].id);
     return;
   }
 
@@ -279,6 +318,7 @@ async function salvarVistoria(){
   if(problemas.length && podeAnexarFoto && AppEstado.ui.fotosPendentesVistoria.length===0){
     msg.style.color='var(--saida)';
     msg.textContent='Foto obrigatória: anexe ao menos uma foto, já que foi marcado "Problema" em '+problemas.length+' item(ns).';
+    document.getElementById('bloco-foto-vistoria').scrollIntoView({behavior:'smooth', block:'center'});
     return;
   }
 
@@ -439,14 +479,13 @@ function desenharDashboardVistoria(){
 }
 
 function atualizarVisibilidadeFotoVistoria(){
-  const bloco=document.getElementById('bloco-foto-vistoria');
-  if(!bloco || !usuario) return;
+  if(!usuario) return;
   const pode = usuario.papel==='admin' || usuario.papel==='gerente';
-  bloco.classList.toggle('oculto', !pode);
   if(!pode){
     AppEstado.ui.fotosPendentesVistoria=[];
     renderizarFotosPendentesVistoria();
   }
+  atualizarProgressoVistoria();
 }
 
 function calcularAlertasVistoria(un){

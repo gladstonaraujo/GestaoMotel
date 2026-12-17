@@ -3,7 +3,7 @@ const ACOES_PERMITIDAS = new Set([
   'abrirDetalhe','fecharDetalhe',
   'abrir','abrirLightbox','alternarMenu','alternarMenuUsuario','alternarTema','aplicarTema','adicionarItemConsumoPlantao','ajustarParcelaAtual',
   'ajustarParcelaAtualLancar','ajustarQtdConsumo',
-  'alternarGrupoChecklist','mudarAbaTela','mudarSubTela','filtrarTela','limparFiltroTela','mostrarMaisTela','confirmarAreaVistoria','registrarObsItemVistoria','agendarRascunhoVistoria','descartarRascunhoVistoria','mudarAbaChecklist','moverItemVistoria','apagar','atualizarDicaCategoria','atualizarRotuloAtestado',
+  'alternarGrupoChecklist','irParaAreaVistoria','mudarAbaTela','mudarSubTela','filtrarTela','limparFiltroTela','mostrarMaisTela','confirmarAreaVistoria','registrarObsItemVistoria','agendarRascunhoVistoria','descartarRascunhoVistoria','mudarAbaChecklist','moverItemVistoria','apagar','atualizarDicaCategoria','atualizarRotuloAtestado',
   'baixarPdfConsumoPlantao','baixarRelatorioResumido','cancelarLancamentoBoletoAdmin',
   'confirmarLancamentoBoletoAdmin','copiarCodigoBoleto','copiarRelatorio','desenhar',
   'desenharRelatorio','dividirValorBoletoAdmin','dividirValorConjunta',
